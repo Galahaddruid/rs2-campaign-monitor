@@ -2,6 +2,24 @@
 
 A local, read-only companion for **Romancing SaGa 2: Revenge of the Seven**, aimed at players planning generation jumps. A separate Windows window displays period battles, current Jump Points and the tracked quest. It does not modify the game's UI, save files or campaign values.
 
+![RS2 Campaign Monitor showing battle counts, Jump Points and tracked quest information](docs/images/RS2_Campaign_Monitor.png)
+
+## Why this project exists
+
+Generation jumps are difficult to plan when the game hides the values behind them. Choosing the order of quests often means keeping a mental tally of event points and searching for quest information online.
+
+RS2 Campaign Monitor makes those hidden counters visible, bringing current Jump Points, period battles and available quest JP information into one window. It helps you plan when and where to trigger—or avoid—a generation jump, with less guesswork and manual bookkeeping. Quest coverage is still partial; unverified conditions are clearly marked.
+
+## What you can track
+
+- **Current period battles** and **current Jump Points** (event points).
+- **Battles modulo 16**, battles until the next multiple of 16, and a red highlight when the configured JP/battle condition is met.
+- **Tracked quest title** and **known total JP**, including route or continuation notes where available.
+- **Generation-change effects** and **known quest failure conditions**, with unverified information labeled as such.
+- **Quest and step IDs** in the expandable technical details.
+
+Use manual **F6** captures or optional **auto-capture** (500 ms by default), and keep the window on a second monitor or on top of the game.
+
 ## AI development disclosure
 
 The project code was developed entirely with AI assistance, with design direction, investigation and in-game testing performed by the author. AI involvement is not a guarantee of correctness: quest metadata and edge cases still need validation.

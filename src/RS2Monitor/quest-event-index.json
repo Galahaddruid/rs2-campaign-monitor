@@ -1,0 +1,755 @@
+{
+  "schemaVersion": 1,
+  "quests": {
+    "Mq0020": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_Opening",
+          "enteringSection": "GoSealDungeon",
+          "triggerFromSections": [],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0040": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_WatchManNest",
+          "enteringSection": "ReturnAvalon",
+          "triggerFromSections": [
+            "DefeatWatchman"
+          ],
+          "jumpPoints": null,
+          "jumpType": null
+        }
+      ]
+    },
+    "Mq0050": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_LeonDie",
+          "enteringSection": null,
+          "triggerFromSections": [],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_AcquireTradition",
+          "enteringSection": "GoSomon",
+          "triggerFromSections": [],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0060": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_DefeatGobrin",
+          "enteringSection": "PenitentFreeFighterM",
+          "triggerFromSections": [
+            "DefeatHoblin"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0070": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_DefeatKing",
+          "enteringSection": "DefeatKing",
+          "triggerFromSections": [
+            "GoGoblinPit"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0080": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlNVA",
+          "enteringSection": "TriumphEmperor",
+          "triggerFromSections": [
+            "GoAvalon"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0100": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_IncantationsLab",
+          "enteringSection": "RequestDevelopment",
+          "triggerFromSections": [
+            "WaitPeriod"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0110": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_ImperialUniversity",
+          "enteringSection": "RequestDevelopment",
+          "triggerFromSections": [
+            "WaitPeriod"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0200": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_DefeatDeepOne",
+          "enteringSection": "ReportThiefM",
+          "triggerFromSections": [
+            "DefeatDeepOne"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatDeepOne",
+          "enteringSection": "AllianceReportThiefM",
+          "triggerFromSections": [
+            "AllianceDeepOne"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0210": {
+      "totalUniqueJumpPoints": 8,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlSVA",
+          "enteringSection": "RecaptureS-Varennes",
+          "triggerFromSections": [
+            "DefeatVicar",
+            "WaitQuest"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0220": {
+      "totalUniqueJumpPoints": 3,
+      "events": [
+        {
+          "eventId": "EVT_DefeatGelatinousMatter",
+          "enteringSection": "TalkBrawler",
+          "triggerFromSections": [
+            "CollectInfoInNiebelBar"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatCrawler",
+          "enteringSection": "ReportBrawler",
+          "triggerFromSections": [
+            "GoDeepMonsterDen"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_BattleTheDragon",
+          "enteringSection": "BrawlerLoseFace",
+          "triggerFromSections": [
+            "ThanksFromNiebelResident"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_BattleTheDragon",
+          "enteringSection": "BrawlerLoseFace",
+          "triggerFromSections": [
+            "ThanksFromNiebelResident"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_BattleTheDragon",
+          "enteringSection": "BrawlerResentment",
+          "triggerFromSections": [
+            "BrawlerLoseFace"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatGelatinousMatter",
+          "enteringSection": "DefeatGelatinousMatter",
+          "triggerFromSections": [
+            "TalkBrawler"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_BattleTheDragon",
+          "enteringSection": "BrawlerResentment",
+          "triggerFromSections": [
+            "BrawlerLoseFace"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatCrawler",
+          "enteringSection": "GoDeepMonsterDen",
+          "triggerFromSections": [
+            "WaitSelectRoot"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0230": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_LeonBridge",
+          "enteringSection": "HiragaRequest",
+          "triggerFromSections": [
+            "DevelopmentSecond"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0300": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlRDN",
+          "enteringSection": "RecaptureRudonn",
+          "triggerFromSections": [
+            "ReportToTiffarlResident"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0400": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_EastDungeon",
+          "enteringSection": "KillEastDungeonBoss",
+          "triggerFromSections": [
+            "GoEastDungeon"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0410": {
+      "totalUniqueJumpPoints": 5,
+      "events": [
+        {
+          "eventId": "EVT_SouthDungeon",
+          "enteringSection": "KillSouthDungeonBoss",
+          "triggerFromSections": [
+            "GoSouthDungeon"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_AreaControlNZL",
+          "enteringSection": "TalkAfterMoving",
+          "triggerFromSections": [
+            "InquireMooWinteringMiddleM",
+            "GoNazelleStraits",
+            "GoMooDwelling"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0420": {
+      "totalUniqueJumpPoints": 1,
+      "events": [
+        {
+          "eventId": "EVT_ChildMooCalf",
+          "enteringSection": "DeliverLostChild",
+          "triggerFromSections": [
+            "GoMooWintering_2"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0500": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlNLO",
+          "enteringSection": "RecaptureN-Longuitte",
+          "triggerFromSections": [
+            "WaitQuestClear"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0510": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_DefeatGaronEntourage",
+          "enteringSection": "ChaseGaron1",
+          "triggerFromSections": [
+            "WaitQuestClear"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0600": {
+      "totalUniqueJumpPoints": 15,
+      "events": [
+        {
+          "eventId": "EVT_Mermaid",
+          "enteringSection": "ClearCuestMermaid",
+          "triggerFromSections": [
+            "TalkToMermaid3"
+          ],
+          "jumpPoints": 15,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0610": {
+      "totalUniqueJumpPoints": 13,
+      "events": [
+        {
+          "eventId": "EVT_DefeatGaronGhost",
+          "enteringSection": "CalmStorm",
+          "triggerFromSections": [
+            "ReGoSunkenShip"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatGaronGhost",
+          "enteringSection": "CalmStorm",
+          "triggerFromSections": [
+            "ReGoSunkenShip"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatSubierSunken",
+          "enteringSection": "DefeatSubier",
+          "triggerFromSections": [
+            "EscapeSunkenShip"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatGaronGhost",
+          "enteringSection": "CalmStorm",
+          "triggerFromSections": [
+            "ReGoSunkenShip"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_AreaControlSLO",
+          "enteringSection": "UnderPowerSLO",
+          "triggerFromSections": [
+            "TereportToba",
+            "ReturnToba",
+            "ReportForDiver"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0620": {
+      "totalUniqueJumpPoints": 9,
+      "events": [
+        {
+          "eventId": "EVT_DefeatSubierFrozen",
+          "enteringSection": "ReturnAvalon",
+          "triggerFromSections": [
+            "PreKillSubier",
+            "KillSubier"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        },
+        {
+          "eventId": "EVT_AreaControlSLO",
+          "enteringSection": "ReturnAvalon",
+          "triggerFromSections": [
+            "PreKillSubier",
+            "KillSubier"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0710": {
+      "totalUniqueJumpPoints": 8,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlCBL",
+          "enteringSection": "UnderPowerCBL",
+          "triggerFromSections": [
+            "DefeatCyfreet",
+            "OpeningDouglas"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0720": {
+      "totalUniqueJumpPoints": 8,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlExtinctionCBL",
+          "enteringSection": "UnderPowerCBL",
+          "triggerFromSections": [
+            "OpeningDouglas"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0800": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlCMR",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "TalkToWizardOrMayor",
+            "TalkToMayor"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        },
+        {
+          "eventId": "EVT_VolcanoFrozen",
+          "enteringSection": "FrozenVolcano",
+          "triggerFromSections": [
+            "SolveMystery",
+            "GetIceSeed"
+          ],
+          "jumpPoints": 3,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0810": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlCMR",
+          "enteringSection": "ClearExplosionVolcanoBeforeSuppression",
+          "triggerFromSections": [
+            "ExplosionEnd"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        },
+        {
+          "eventId": "EVT_CrushRock",
+          "enteringSection": "CrushSolidLava",
+          "triggerFromSections": [
+            "GetOutTsukijima",
+            "GetComroonHammer"
+          ],
+          "jumpPoints": 3,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0900": {
+      "totalUniqueJumpPoints": 8,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlSTP",
+          "enteringSection": "QuestOrder",
+          "triggerFromSections": [
+            "QuestClear"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq1000": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_DefeatQueen",
+          "enteringSection": "ReportToHunter",
+          "triggerFromSections": [
+            "GratitudeMole"
+          ],
+          "jumpPoints": 3,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_AreaControlSVN",
+          "enteringSection": "SvnUnderPower",
+          "triggerFromSections": [
+            "ReportToHunter"
+          ],
+          "jumpPoints": 1,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq1010": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_DefeatRealQueen",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "KillRealQueen2"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq1100": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlMER",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "WaitQuestClear"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq1110": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_DefeatNoel",
+          "enteringSection": "TalkToNoel2",
+          "triggerFromSections": [
+            "GoWanderingLake",
+            "PreTalkToNoel1",
+            "PreTalkToNoel1ForStartQuest",
+            "TalkToNoel1",
+            "PreTalkToNoel2"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatNoel",
+          "enteringSection": "TalkToNoel1",
+          "triggerFromSections": [
+            "GoWanderingLake",
+            "PreTalkToNoel1",
+            "PreTalkToNoel1ForStartQuest"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatNoel",
+          "enteringSection": "PreTalkToNoel1ForStartQuest",
+          "triggerFromSections": [
+            "GoWanderingLake",
+            "PreTalkToNoel1"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatNoel",
+          "enteringSection": "PreTalkToNoel2",
+          "triggerFromSections": [
+            "GoWanderingLake",
+            "PreTalkToNoel1",
+            "PreTalkToNoel1ForStartQuest",
+            "TalkToNoel1"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatNoel",
+          "enteringSection": "PreTalkToNoel1",
+          "triggerFromSections": [
+            "GoWanderingLake"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq1120": {
+      "totalUniqueJumpPoints": 4,
+      "events": [
+        {
+          "eventId": "EVT_DefeatNoel",
+          "enteringSection": "KillNoel",
+          "triggerFromSections": [
+            "GoWanderingLake"
+          ],
+          "jumpPoints": 4,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq1210": {
+      "totalUniqueJumpPoints": 8,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlSRM",
+          "enteringSection": null,
+          "triggerFromSections": [],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq1330": {
+      "totalUniqueJumpPoints": 8,
+      "events": [
+        {
+          "eventId": "EVT_AreaControlYAD",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "GoBackToYuyang"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq1610": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_DefeatKzinssieT2",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "DefeatKzinssie",
+            "QuestFail_KzinssieMovedToLastDungeon"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq1620": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_DefeatSevenHeroes",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "ReadyForFinalBattle",
+            "DefeatSevenHeroes"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        },
+        {
+          "eventId": "EVT_DefeatSevenHeroes",
+          "enteringSection": "QuestClear_Again",
+          "triggerFromSections": [
+            "ReadyForFinalBattle_Again",
+            "DefeatSevenHeroes_Again"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq2000": {
+      "totalUniqueJumpPoints": 0,
+      "events": [
+        {
+          "eventId": "EVT_DefeatDreadQueen",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "GoIntoDeapthOfDreadQueenDungeon",
+            "DefeatDreadQueen",
+            "RecieveReward"
+          ],
+          "jumpPoints": 0,
+          "jumpType": "AllowPeriodJump"
+        }
+      ]
+    },
+    "Mq0431": {
+      "totalUniqueJumpPoints": 8,
+      "totalNote": "on defeating Dantarg",
+      "events": [
+        {
+          "eventId": "EVT_DefeatDantargByLocation",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "TargetDantarg"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "NotPeriodJump"
+        }
+      ]
+    },
+    "Mq0700": {
+      "totalUniqueJumpPoints": 8,
+      "totalNote": "in the Mq0710/Mq0720 continuation",
+      "generationFailureNote": "possible, depending on step → Mq0720 route",
+      "events": []
+    }
+  }
+}

@@ -5,8 +5,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Version>1.0.0-compat.1</Version>
+    <BuildWorkingTreeState Condition="'$(BuildWorkingTreeState)' == ''">unknown</BuildWorkingTreeState>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="WorkingTreeState" Value="$(BuildWorkingTreeState)" />
     <None Include="quest-event-index.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="config.example.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -27,6 +27,32 @@ internal static class Configuration
         File.Move(temp, path, true);
     }
     public static string Win64(string root) => Path.Combine(root, "Game", "Binaries", "Win64");
+
+    public static string Ue4ssRoot(string root)
+    {
+        var win64 = Win64(root);
+        var nested = Path.Combine(win64, "ue4ss");
+
+        return File.Exists(Path.Combine(nested, "UE4SS.dll"))
+            ? nested
+            : win64;
+    }
+
+    public static string CaptureControlDirectory(string logPath, string? gameDirectory = null)
+    {
+        if (gameDirectory is not null)
+            return Win64(gameDirectory);
+
+        var directory = Path.GetDirectoryName(Path.GetFullPath(logPath))!;
+
+        if (string.Equals(Path.GetFileName(directory), "ue4ss", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetFileName(logPath), "UE4SS.log", StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(Path.Combine(directory, "UE4SS.dll")))
+            return Path.GetDirectoryName(directory)!;
+
+        return directory;
+    }
+
     public static bool Validate(string? input, out string root, out string error)
     {
         root = "";
@@ -68,7 +94,7 @@ internal sealed class MonitorApplication : ApplicationContext
         next.Show();
     }
     void ShowMonitor(string root) => Replace(new MonitorForm(
-        Path.Combine(Configuration.Win64(root), "UE4SS.log"), false, true, root,
+        Path.Combine(Configuration.Ue4ssRoot(root), "UE4SS.log"), false, true, root,
         () => ShowSetup(root, "Select your game folder. Capture is disabled during setup.")));
     void ShowSetup(string? current, string message) => Replace(new SetupForm(current, message, root =>
     {

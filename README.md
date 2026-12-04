@@ -2,6 +2,8 @@
 
 A local, read-only companion for **Romancing SaGa 2: Revenge of the Seven**, aimed at players planning generation jumps. A separate Windows window displays period battles, current Jump Points and the tracked quest. It does not modify the game's UI, save files or campaign values.
 
+This repository is a fork of [Galahaddruid/rs2-campaign-monitor](https://github.com/Galahaddruid/rs2-campaign-monitor), maintained by Lilychic. The initial compatibility update adds support for UE4SS 4.0.0 while retaining support for UE4SS 3.0.1, together with improved build identification and log diagnostics.
+
 ![RS2 Campaign Monitor showing battle counts, Jump Points and tracked quest information](docs/images/RS2_Campaign_Monitor.png)
 
 ## Why this project exists
@@ -27,31 +29,49 @@ The project code was developed entirely with AI assistance, with design directio
 ## Requirements
 
 - Windows x64 and the Steam PC version of Revenge of the Seven.
-- UE4SS **3.0.1**, the version used during development, installed separately. The release package does not include UE4SS.
-- The self-contained Windows release includes its .NET runtime. Building from source requires the .NET 9 SDK with Windows desktop support.
+- UE4SS **3.0.1** or **4.0.0**, installed separately. The release package does not include UE4SS.
+- The self-contained Windows build includes its .NET runtime. Building from source requires a compatible .NET SDK with Windows desktop support. The project targets .NET 9, and the .NET 10 SDK has also been used successfully to build and test this fork.
 
-Only the UE4SS 3.0.1 layout described below has been tested. Other loader versions, layouts, platforms and game editions are not verified.
+The standard UE4SS 3.0.1 and 4.0.0 installation layouts described below are supported. Other loader versions, custom layouts, platforms and game editions are not verified.
 
 ## Installation
 
-1. Install [UE4SS 3.0.1 from its official release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1), following its instructions. Its files and `Mods` directory should be in `Game/Binaries/Win64`. Unreal Editor and Blueprint UI tools are not required.
-2. Copy the supplied `mod/RS2ConsoleProbe` folder into `Game/Binaries/Win64/Mods`.
-3. Add `RS2ConsoleProbe : 1` to UE4SS's `Mods/mods.txt`, preserving its existing entries and other mods. Enable logging to `UE4SS.log`. If upgrading from the prototype, keep `RS2GenerationDebug : 0`; do not enable both readers.
-4. Download `RS2CampaignMonitor-win-x64.zip` from [Releases](https://github.com/Galahaddruid/rs2-campaign-monitor/releases) and extract the entire archive into any writable folder. Run **Start Monitor.cmd**, or run **app/RS2Monitor.exe** directly. Keep the accompanying files together. No .NET installation is needed for this package.
+1. Install one of the following UE4SS versions, following its official instructions:
+   - [UE4SS 3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1)
+   - [UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0)
+
+   Unreal Editor and Blueprint UI tools are not required.
+
+2. Copy the supplied `mod/RS2ConsoleProbe` folder into the appropriate UE4SS `Mods` directory:
+
+   | UE4SS version | Destination |
+   | --- | --- |
+   | 3.0.1 | `Game/Binaries/Win64/Mods` |
+   | 4.0.0 | `Game/Binaries/Win64/ue4ss/Mods` |
+
+3. Add `RS2ConsoleProbe : 1` to the corresponding `Mods/mods.txt`, preserving its existing entries and other mods. Enable logging to `UE4SS.log`. If upgrading from the prototype, keep `RS2GenerationDebug : 0`; do not enable both readers.
+4. If a prebuilt Windows package is available from this fork's [Releases](https://github.com/Lilychic/rs2-campaign-monitor/releases), extract the entire archive into any writable folder and follow its launch instructions. Otherwise, build from source as described below. Use the monitor and reader supplied by the same revision.
 5. Select the installation root containing `Game`, such as the `Romancing SaGa 2 RotS` folder. Do not select `Win64` or the executable itself.
 6. Start or restart the game, load a save and press **F6**. The monitor will show the captured values.
 
-The reader mod discovers its own location; no edits to Lua paths are required. Installation and configuration do not edit campaign values. Existing mods and game saves are not included in this package.
+The monitor detects the nested UE4SS layout by checking for `ue4ss/UE4SS.dll` under `Win64`. The reader mod discovers its own location; no edits to Lua paths or directory links are required.
+
+Use only one UE4SS installation layout at a time. Remove obsolete loader files when switching versions, following the loader's instructions.
+
+Installation and configuration do not edit campaign values. Existing mods and game saves are not included in this package.
 
 ### Clone or download the source
 
 Clone the repository into any writable directory, or use GitHub's **Code → Download ZIP** and extract it:
 
 ```powershell
-git clone https://github.com/Galahaddruid/rs2-campaign-monitor.git
+git clone https://github.com/Lilychic/rs2-campaign-monitor.git
 ```
 
-Install the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0), then run **Start Monitor.cmd** at the repository root. It builds and tests the monitor on first launch and starts `dist/RS2Monitor.exe`. Install UE4SS and copy the `mod` folder's reader as described above. The source archive does not contain a precompiled executable; use the Windows release if you do not want to build.
+Install the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) or the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), then run **Start Monitor.cmd** at the repository root. It builds and tests the monitor on first launch and starts `dist/RS2Monitor.exe`.
+
+Install UE4SS and copy the `mod` folder's reader as described above. The source archive does not contain a precompiled executable.
+
 
 ## Compatibility and crashes
 
@@ -59,7 +79,22 @@ No conflicts with other mods are expected in principle: this monitor reads campa
 
 **Installing UE4SS introduces an additional source of instability and can cause crashes independently of this monitor**, including at startup or while loading a save. Closing the monitor or turning off auto-capture does not unload UE4SS from the game. Save regularly.
 
-For troubleshooting, check `Game/Binaries/Win64/UE4SS.log`. To isolate the reader, disable its entry in `Mods/mods.txt` and restart the game. To isolate UE4SS itself, follow the loader's removal instructions and restart. The [3.0.1 release notes](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1) document known issues and suggest `bUseUObjectArrayCache=false` for startup crashes and `GraphicsAPI=dx11` for a blank debugging window. These are troubleshooting options, not guaranteed fixes.
+For troubleshooting, check the log corresponding to your UE4SS installation:
+
+| UE4SS version | Log file |
+| --- | --- |
+| 3.0.1 | `Game/Binaries/Win64/UE4SS.log` |
+| 4.0.0 | `Game/Binaries/Win64/ue4ss/UE4SS.log` |
+
+The expandable technical details show the detected UE4SS version, log timezone, monitor version and Git revision where available.
+
+To isolate the reader, disable its entry in the corresponding `Mods/mods.txt` and restart the game. To isolate UE4SS itself, follow the loader's removal instructions and restart.
+
+Consult the official release notes for your installed UE4SS version:
+[3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1) or
+[4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0).
+
+The 3.0.1 release notes suggest `bUseUObjectArrayCache=false` for startup crashes and `GraphicsAPI=dx11` for a blank debugging window. These are troubleshooting options, not guaranteed fixes.
 
 ## Configuration
 
@@ -81,7 +116,7 @@ If the reader script is missing, the monitor warns and disables auto-capture. In
 
 - **F6 in the game:** manual capture.
 - **Auto-capture:** off by default, with a default interval of **500 ms**. Accepted range: 100–60000 ms. Scheduling uses 100 ms increments and rounds up; timing is approximate.
-- **Technical details:** expands quest/step IDs and the capture log path.
+- **Technical details:** expands quest/step IDs, the capture log path, monitor version, Git revision, build working-tree state, UE4SS version and log timezone.
 - **Keep window on top:** useful for a second monitor.
 
 Unchecking auto-capture or closing the monitor stops the cycle. If the monitor exits unexpectedly, its permission to capture expires within approximately five seconds. Run one monitor instance per game installation. F7 is an optional development diagnostic export; it is not required for normal use.
@@ -97,6 +132,12 @@ The optimized reader caches object paths and translated titles, not Unreal objec
 - The Cumberland failure note describes a possible alternate route depending on progress. It does not report that your current save has failed. Unknown failure conditions remain “not verified”.
 - Quest names use the game's active localization. English was tested; selecting another game language can change quest titles even though monitor labels are English.
 - Loading screens, game updates and unsupported UE4SS versions can invalidate readings. Manual data remains a snapshot; its capture time is shown. Native game/mod failures cannot be caught by Lua error handling.
+- UE4SS 3.0.1 log timestamps are interpreted as UTC. UE4SS 4.0.0 timestamps use the timezone declared in the log header.
+- When timezone metadata is unavailable, logs identified as UE4SS 3.0.1 are treated as UTC. Otherwise, the monitor falls back to timestamp-format-based interpretation: timestamps without fractional seconds are treated as UTC, while fractional timestamps are treated as local time.
+- Unsupported timezone identifiers and ambiguous or invalid daylight-saving timestamps are rejected rather than silently converted.
+- Fractional log timestamps are accepted, but capture timestamps are currently stored and displayed with second-level resolution.
+- The requested capture interval is not a measurement of the actual capture interval. The monitor refreshes its display independently of the Lua capture loop.
+- Automatic capture output is buffered, so the UE4SS log timestamp may differ from the actual capture start time.
 
 ## Building and testing
 
@@ -108,7 +149,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build.ps1
 
 Run this command again after updating the source; the launcher reuses an existing build. Your local `dist/config.json` is preserved. Changes to Lua files must also be copied to the installed reader with the game closed.
 
-Tests cover telemetry parsing, counter thresholds, capture control, foldout controls and configuration validation, including absent/malformed config, invalid paths and removed game files. Game performance and native lifecycle behavior require in-game testing.
+Tests cover telemetry parsing, counter thresholds, capture control, foldout controls and configuration validation, including absent/malformed config, invalid paths and removed game files.
+
+Additional regression tests cover:
+
+- Legacy and nested UE4SS installation layouts.
+- Capture-control path resolution.
+- Legacy and fractional log timestamps.
+- UE4SS version and timezone header parsing.
+- Explicit UTC and local timezone conversion.
+- Incomplete captures and previous-session exclusion.
+- Header detection in large log files.
+- Unsupported timezone identifiers.
+
+Game performance and native lifecycle behavior require in-game testing.
+
+Builds produced by `scripts/Build.ps1` record the Git working-tree state when Git metadata is available. A dirty build contains uncommitted changes and is not uniquely identified by its commit hash alone.
 
 Diagnostic launch options: `--demo`, `--log <path>` and `--file <path>`. Normal launch without arguments always uses the configuration workflow.
 

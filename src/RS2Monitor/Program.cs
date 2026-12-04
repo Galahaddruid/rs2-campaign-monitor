@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Globalization;
+using System.Reflection;
 
 namespace RS2Monitor;
 
@@ -130,15 +131,82 @@ internal sealed class QuestEventCatalog
     }
 }
 
+internal static class BuildIdentity
+{
+    static readonly string[] versionParts =
+        Application.ProductVersion.Split('+', 2);
+
+    public static string Version => versionParts[0];
+
+    public static string WorkingTreeState { get; } =
+        Assembly.GetExecutingAssembly()
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => attribute.Key == "WorkingTreeState")
+            ?.Value ?? "unknown";
+
+    public static string GitRevision
+    {
+        get
+        {
+            if (versionParts.Length < 2)
+                return "unknown";
+
+            var revision = versionParts[1];
+
+            if (!Regex.IsMatch(revision, @"\A[0-9a-fA-F]{7,64}\z"))
+                return "unknown";
+
+            return revision[..7] + (WorkingTreeState switch
+            {
+                "clean" => "",
+                "dirty" => " (dirty)",
+                _ => " (state unknown)"
+            });
+        }
+    }
+}
+
+internal sealed record ProbeLogHeader(string? Version, string? TimeZoneId)
+{
+    public static ProbeLogHeader Parse(string contents)
+    {
+        var version = Regex.Match(contents,
+            @"(?m)^\[[^\r\n\]]+\] UE4SS - v(?<version>\S+)");
+
+        var timezone = Regex.Match(contents,
+            @"(?m)^\[[^\r\n\]]+\] Timezone: (?<zone>\S+)");
+
+        return new ProbeLogHeader(
+            version.Success ? version.Groups["version"].Value : null,
+            timezone.Success ? timezone.Groups["zone"].Value : null);
+    }
+
+    public TimeZoneInfo? ResolveTimeZone()
+    {
+        if (TimeZoneId is not null)
+            return TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
+
+        if (Version == "3.0.1")
+            return TimeZoneInfo.Utc;
+
+        return null;
+    }
+
+    public string TimeZoneLabel => TimeZoneId ??
+        (Version == "3.0.1"
+            ? "UTC (legacy)"
+            : "Not declared (format-based fallback)");
+}
+
 internal static class ProbeLog
 {
-    public static Snapshot? Parse(string contents)
+    public static Snapshot? Parse(string contents, TimeZoneInfo? timeZone = null)
     {
         // Only complete F6 captures. Ignore partial trailing writes and old runs.
         var ready = contents.LastIndexOf("[RS2Probe] READY", StringComparison.Ordinal);
         if (ready >= 0) contents = contents[ready..];
         var blocks = Regex.Matches(contents,
-            @"\[(?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] \[Lua\] \[RS2Probe\] --- capture[^\r\n]*\r?\n(?<body>.*?)\[RS2Probe\] --- end capture ---",
+            @"\[(?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?<fraction>\.\d{1,7})?\] \[Lua\] \[RS2Probe\] --- capture[^\r\n]*\r?\n(?<body>.*?)\[RS2Probe\] --- end capture ---",
             RegexOptions.Singleline);
         if (blocks.Count == 0) return null;
         var block = blocks[^1];
@@ -150,8 +218,19 @@ internal static class ProbeLog
             numbers[field.Groups["key"].Value] = value;
         }
         if (numbers.Count != 5) return null;
-        if (!DateTimeOffset.TryParseExact(block.Groups["date"].Value, "yyyy-MM-dd HH:mm:ss",
-            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)) return null;
+        timeZone ??= block.Groups["fraction"].Success
+            ? TimeZoneInfo.Local
+            : TimeZoneInfo.Utc;
+
+        if (!DateTime.TryParseExact(block.Groups["date"].Value, "yyyy-MM-dd HH:mm:ss",
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var wallTime))
+            return null;
+
+        if (timeZone.IsInvalidTime(wallTime) || timeZone.IsAmbiguousTime(wallTime))
+            throw new FormatException("Ambiguous or invalid log timestamp.");
+
+        var time = new DateTimeOffset(
+            TimeZoneInfo.ConvertTimeToUtc(wallTime, timeZone));
         string? QuestField(string key)
         {
             var match = Regex.Match(block.Groups["body"].Value, @"\[RS2Probe\] " + Regex.Escape(key) + @" = (?<value>[^\r\n]*)");
@@ -172,24 +251,73 @@ internal static class ProbeLog
 internal sealed class Reader(string path, bool logSource = false)
 {
     public Snapshot? Last { get; private set; }
+    public ProbeLogHeader Header { get; private set; } = new(null, null);
+    public string Ue4ssVersion => logSource ? Header.Version ?? "unknown" : "n/a";
+    public string LogTimeZone => logSource ? Header.TimeZoneLabel : "n/a";
+
     readonly Stopwatch changed = Stopwatch.StartNew();
     public string? Error { get; private set; }
+
     public void Poll()
     {
+        Header = new(null, null);
+
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (!logSource && stream.Length > 16384) throw new IOException("File exceeds 16 KB.");
-            // Read only a bounded tail even if UE4SS logs grow large.
-            if (logSource && stream.Length > 131072) stream.Seek(-131072, SeekOrigin.End);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            if (!logSource && stream.Length > 16384)
+                throw new IOException("File exceeds 16 KB.");
+
+            TimeZoneInfo? timeZone = null;
+
+            if (logSource)
+            {
+                // Read a bounded header for loader metadata.
+                var buffer = new byte[16384];
+                var count = stream.ReadAtLeast(buffer, buffer.Length,
+                    throwOnEndOfStream: false);
+
+                Header = ProbeLogHeader.Parse(
+                    System.Text.Encoding.UTF8.GetString(buffer, 0, count));
+
+                timeZone = Header.ResolveTimeZone();
+
+                // Read only a bounded tail for capture data.
+                stream.Seek(Math.Max(0, stream.Length - 131072), SeekOrigin.Begin);
+            }
+
             using var reader = new StreamReader(stream);
             var contents = reader.ReadToEnd();
-            var next = logSource ? ProbeLog.Parse(contents) : Snapshot.Parse(contents);
-            if (next is null) { Last = null; Error = "Waiting for a complete capture"; return; }
-            if (Last is null || next.Sequence != Last.Sequence || next.TimestampUtc != Last.TimestampUtc)
+
+            var next = logSource
+                ? ProbeLog.Parse(contents, timeZone)
+                : Snapshot.Parse(contents);
+
+            if (next is null)
+            {
+                Last = null;
+                Error = "Waiting for a complete capture";
+                return;
+            }
+
+            if (Last is null || next.Sequence != Last.Sequence ||
+                next.TimestampUtc != Last.TimestampUtc)
                 changed.Restart();
+
             Last = next;
             Error = null;
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            Last = null;
+            Error = $"Unsupported log timezone: {Header.TimeZoneId}";
+        }
+        catch (FormatException e)
+        {
+            Last = null;
+            Error = e.Message;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         { Error = e is FileNotFoundException or DirectoryNotFoundException ? "Waiting for the game log" : "Incomplete or unavailable data"; }
@@ -224,9 +352,13 @@ internal sealed class MonitorForm : Form
     public MonitorForm(string path, bool demo, bool logSource = false, string? gameDirectory = null, Action? configure = null)
     {
         this.demo = demo;
-        controlPath = !demo && logSource ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "RS2-auto-capture.txt") : null;
+        controlPath = !demo && logSource
+            ? Path.Combine(
+                Configuration.CaptureControlDirectory(path, gameDirectory),
+                "RS2-auto-capture.txt")
+            : null;
         reader = new Reader(path, logSource);
-        Text = "RS2 · Campaign Monitor";
+        Text = $"RS2 · Campaign Monitor · Lilychic {BuildIdentity.Version}";
         ClientSize = new Size(700, 680);
         MinimumSize = new Size(660, 620);
         StartPosition = FormStartPosition.CenterScreen;
@@ -241,7 +373,7 @@ internal sealed class MonitorForm : Form
         captureControls.Controls.Add(captureInterval);
         captureControls.Controls.Add(new Label { Text = "ms", AutoSize = true, Margin = new Padding(4, 5, 0, 0) });
         autoCapture.Enabled = captureInterval.Enabled = controlPath is not null;
-        if (gameDirectory is not null && !File.Exists(Path.Combine(Configuration.Win64(gameDirectory), "Mods", "RS2ConsoleProbe", "scripts", "main.lua")))
+        if (gameDirectory is not null && !File.Exists(Path.Combine(Configuration.Ue4ssRoot(gameDirectory), "Mods", "RS2ConsoleProbe", "scripts", "main.lua")))
         {
             autoCapture.Enabled = captureInterval.Enabled = false;
             layout.Controls.Add(new Label { Text = "Reader mod not found. Install RS2ConsoleProbe, then reopen the monitor.",
@@ -342,9 +474,15 @@ internal sealed class MonitorForm : Form
             if ((!manual && !fresh) || s?.Status != "ok") s = null;
             if (autoCapture.Checked)
             {
-                state.Text = controlError ?? (fresh && s?.Mode == "automatic" ? "AUTO-CAPTURE · active" :
-                    "AUTO-CAPTURE · waiting for game data");
-                state.ForeColor = controlError is null && fresh && s?.Mode == "automatic" ? Color.DarkGreen : Color.DarkOrange;
+                var active = fresh && reader.Error is null && s?.Mode == "automatic";
+
+                state.Text = controlError ?? (active
+                    ? "AUTO-CAPTURE · active"
+                    : "AUTO-CAPTURE · " + (reader.Error ?? "waiting for game data"));
+
+                state.ForeColor = controlError is null && active
+                    ? Color.DarkGreen
+                    : Color.DarkOrange;
             }
             captureHelp.Text = autoCapture.Checked ? $"Requested interval: {captureInterval.Value} ms · F6 remains available" :
                 "Press F6 in-game to capture manually";
@@ -368,7 +506,11 @@ internal sealed class MonitorForm : Form
         questHeading.Text = heading;
         questTitle.Text = q?.DisplayTitle ?? "unavailable";
         technicalValues.Text = $"Quest ID: {q?.Id ?? "—"}" +
-            $"\nCurrent step: {q?.StepId ?? "—"} · index: {q?.StepIndex?.ToString() ?? "—"}";
+            $"\nCurrent step: {q?.StepId ?? "—"} · index: {q?.StepIndex?.ToString() ?? "—"}" +
+            $"\nMonitor version: {BuildIdentity.Version}" +
+            $"\nGit revision: {BuildIdentity.GitRevision}" +
+            $"\nUE4SS version: {(demo ? "n/a" : reader.Ue4ssVersion)}" +
+            $"\nLog timezone: {(demo ? "n/a" : reader.LogTimeZone)}";
         questValues.Text = $"Quest JP total: {FormatQuestTotal(questEvent)}" +
             $"\nForces generation change: {questEvent?.GenerationEffect ?? "unknown"}" +
             $"\nFailure on generation change: {questEvent?.GenerationFailureNote ?? "not verified"}";
@@ -449,6 +591,115 @@ internal static class SelfTest
             Check(ProbeLog.Parse(questLog.Replace("QuestStepIndex = 3", "QuestStepIndex = -1"))?.Quest?.StepIndex == -1);
             Check(ProbeLog.Parse(log + "[RS2Probe] READY v2\n") is null);
             Check(ProbeLog.Parse(log.Replace("TotalJumpPoint = 7", "TotalJumpPoint ERROR")) is null);
+
+            // Legacy timestamp interpretation.
+            var legacyTimestamp = new DateTimeOffset(
+                2026, 9, 25, 11, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+            Check(ProbeLog.Parse(log)?.TimestampUtc == legacyTimestamp);
+
+            // UE4SS 4.0.0 fractional timestamps and local time.
+            var modernLog = log.Replace(
+                "[2026-09-25 11:00:00]",
+                "[2026-09-25 11:00:00.3768019]");
+            var localTimestamp = new DateTimeOffset(
+                new DateTime(2026, 9, 25, 11, 0, 0, DateTimeKind.Local))
+                .ToUnixTimeSeconds();
+
+            Check(ProbeLog.Parse(modernLog) is
+            {
+                Mode: "manual",
+                PeriodBattles: 9,
+                TotalBattles: 50,
+                CurrentJumpPoint: 7,
+                PreJumpPoint: 6,
+                TotalJumpPoint: 7
+            });
+            Check(ProbeLog.Parse(modernLog)?.TimestampUtc == localTimestamp);
+            Check(ProbeLog.Parse(modernLog.Replace(".3768019", ".376"))
+                ?.TimestampUtc == localTimestamp);
+
+            // Automatic capture with multiline output.
+            var modernAutoLog = modernLog.Replace(
+                "[RS2Probe] --- end capture ---",
+                "[RS2Probe] CaptureMode = automatic\n[RS2Probe] --- end capture ---");
+            Check(ProbeLog.Parse(modernAutoLog)?.Mode == "automatic");
+
+            // Manual capture with a timestamp on each line.
+            var prefixedLog = modernLog.Replace(
+                "\n[RS2Probe]",
+                "\n[2026-09-25 11:00:00.3768019] [Lua] [RS2Probe]");
+            Check(ProbeLog.Parse(prefixedLog)?.TotalBattles == 50);
+
+            // Windows line endings.
+            Check(ProbeLog.Parse(modernLog.Replace("\n", "\r\n"))
+                ?.TotalBattles == 50);
+
+            // Incomplete capture and incomplete trailing writes.
+            var partialModernLog = modernLog.Replace(
+                "[RS2Probe] --- end capture ---\n", "");
+            Check(ProbeLog.Parse(partialModernLog) is null);
+            Check(ProbeLog.Parse(modernLog + partialModernLog)?.TotalBattles == 50);
+
+            // Latest complete capture and previous session exclusion.
+            var nextModernLog = modernLog.Replace(
+                "TotalBattleCount = 50", "TotalBattleCount = 51");
+            Check(ProbeLog.Parse(modernLog + nextModernLog)?.TotalBattles == 51);
+            Check(ProbeLog.Parse(modernLog + "[RS2Probe] READY v9\n") is null);
+
+            // UE4SS 3.0.1 startup metadata.
+            var legacyHeader = ProbeLogHeader.Parse(
+                "[2026-12-04 18:09:09] UE4SS - v3.0.1 Beta #0 - Git SHA #d935b5b\n");
+
+            Check(legacyHeader.Version == "3.0.1");
+            Check(legacyHeader.TimeZoneId is null);
+            Check(legacyHeader.ResolveTimeZone() == TimeZoneInfo.Utc);
+            Check(legacyHeader.TimeZoneLabel == "UTC (legacy)");
+
+            // UE4SS 4.0.0 startup metadata.
+            var modernHeaderText =
+                "[2026-12-05 03:16:16.6423996] UE4SS - v4.0.0 - Git SHA #30afe5ff\n" +
+                "[2026-12-05 03:16:16.6424488] Timezone: Asia/Tokyo\n";
+
+            var modernHeader = ProbeLogHeader.Parse(modernHeaderText);
+            Check(modernHeader.Version == "4.0.0");
+            Check(modernHeader.TimeZoneId == "Asia/Tokyo");
+
+            var tokyoTimestamp = new DateTimeOffset(
+                2026, 9, 25, 11, 0, 0, TimeSpan.FromHours(9))
+                .ToUnixTimeSeconds();
+
+            Check(ProbeLog.Parse(modernLog, modernHeader.ResolveTimeZone())
+                ?.TimestampUtc == tokyoTimestamp);
+
+            // Fractional timestamps explicitly marked as UTC.
+            var utcHeader = ProbeLogHeader.Parse(
+                modernHeaderText.Replace("Asia/Tokyo",
+                    "UTC (local disabled due to wine)"));
+
+            Check(utcHeader.TimeZoneId == "UTC");
+            Check(ProbeLog.Parse(modernLog, utcHeader.ResolveTimeZone())
+                ?.TimestampUtc == legacyTimestamp);
+
+            // Metadata remains available when the capture is beyond the log tail.
+            File.WriteAllText(path,
+                modernHeaderText + new string('x', 140000) + "\n" + modernLog);
+
+            var headerReader = new Reader(path, true);
+            headerReader.Poll();
+
+            Check(headerReader.Ue4ssVersion == "4.0.0");
+            Check(headerReader.LogTimeZone == "Asia/Tokyo");
+            Check(headerReader.Last?.TimestampUtc == tokyoTimestamp);
+
+            // Do not silently accept an unknown timezone.
+            File.WriteAllText(path,
+                modernHeaderText.Replace("Asia/Tokyo", "Invalid/TestZone") +
+                modernLog);
+
+            headerReader.Poll();
+            Check(headerReader.Last is null);
+            Check(headerReader.Error?.Contains("Invalid/TestZone") == true);
+
             var eventCatalog = QuestEventCatalog.Load();
             Check(eventCatalog.Lookup(new QuestSnapshot("captured", "Mq0300", null, "ReportToTiffarlResident", 6)) is { NextStepPoints: 4, TotalPoints: 4 });
             Check(eventCatalog.Lookup(new QuestSnapshot("captured", "Mq0200", null, "GetInformation", 1)) is { NextStepPoints: 0, TotalPoints: 1 });

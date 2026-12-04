@@ -18,6 +18,33 @@ internal static class ConfigurationTests
         var paks = Path.Combine(root, "Game", "Content", "Paks");
         Directory.CreateDirectory(win64);
         Directory.CreateDirectory(paks);
+        // UE4SS 3.0.1 layout.
+        var legacyLog = Path.Combine(win64, "UE4SS.log");
+        Check(Configuration.Ue4ssRoot(root) == win64);
+        Check(Configuration.CaptureControlDirectory(legacyLog, root) == win64);
+        Check(Configuration.CaptureControlDirectory(legacyLog) == win64);
+
+        // UE4SS 4.0.0 layout.
+        var nested = Path.Combine(win64, "ue4ss");
+        Directory.CreateDirectory(nested);
+        var nestedDll = Path.Combine(nested, "UE4SS.dll");
+        var nestedLog = Path.Combine(nested, "UE4SS.log");
+
+        Check(Configuration.Ue4ssRoot(root) == win64);
+        File.WriteAllText(nestedDll, "fixture");
+
+        Check(Configuration.Ue4ssRoot(root) == nested);
+        Check(Configuration.CaptureControlDirectory(nestedLog, root) == win64);
+        Check(Configuration.CaptureControlDirectory(nestedLog) == win64);
+
+        // Preserve arbitrary log-path behavior.
+        var customLog = Path.Combine(temp, "custom.log");
+        Check(Configuration.CaptureControlDirectory(customLog) == temp);
+
+        // Restore the original test directory structure.
+        File.Delete(nestedDll);
+        Directory.Delete(nested);
+        Check(Configuration.Ue4ssRoot(root) == win64);
         var executable = Path.Combine(win64, "Romancing SaGa 2 RotS-Win64.exe");
         Check(!Configuration.Validate(root, out _, out _));
         File.WriteAllText(executable, "fixture");

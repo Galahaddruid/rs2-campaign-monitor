@@ -1,5 +1,7 @@
 # Roadmap and generation research
 
+**English** | [日本語](ROADMAP.ja.md)
+
 The 1.0 release is a read-only monitor. The following items are planned investigations, not implemented features or promised release dates.
 
 ## Next: generation and event-relative counters

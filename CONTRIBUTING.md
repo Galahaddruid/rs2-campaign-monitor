@@ -1,0 +1,228 @@
+# Contributing to RS2 Campaign Monitor
+
+**English** | [日本語](CONTRIBUTING.ja.md)
+
+This document describes the development and contribution guidelines for the Lilychic fork of RS2 Campaign Monitor.
+
+These guidelines apply to this fork. Contributions submitted to the upstream project should follow the upstream project's requirements.
+
+## Development principles
+
+- Respect the upstream project's design, coding conventions and existing functionality.
+- Keep changes focused on their intended purpose.
+- Avoid unrelated refactoring, formatting changes and dependency upgrades.
+- Prefer maintainable solutions over unnecessary architectural complexity.
+- Preserve compatibility with supported environments unless a compatibility change is explicitly justified and documented.
+- Keep confirmed facts, observations, assumptions and unverified hypotheses clearly separated.
+
+The monitor is intended to remain read-only with respect to game campaign values. Experimental editing or repair functionality must be treated as a separate development scope.
+
+## Development workflow
+
+1. Start from an up-to-date and clean `main` branch.
+2. Create a dedicated branch for the intended change.
+3. Implement the change within its defined scope.
+4. Update relevant tests and documentation.
+5. Review the complete diff and remove unrelated changes.
+6. Build and test the affected components.
+7. Commit the reviewed changes with an appropriate commit message.
+8. Push the development branch and open a pull request.
+9. Merge after reviewing the changes and their validation results.
+
+Suggested branch prefixes:
+
+| Prefix | Purpose |
+| --- | --- |
+| `feature/` | New functionality |
+| `fix/` | Bug fixes |
+| `docs/` | Documentation |
+| `refactor/` | Internal restructuring without intended behavior changes |
+| `test/` | Test additions or improvements |
+| `chore/` | Maintenance |
+
+Pull requests should describe the purpose, scope, validation results and known limitations of the changes.
+
+Prefer preserving meaningful commit history. Do not rewrite published history without a specific reason and explicit agreement.
+
+## Coding conventions
+
+Follow the existing style of the upstream codebase.
+
+- Use English for source code identifiers.
+- Use English as the primary language for source code comments. Bilingual English and Japanese comments are permitted, with English first.
+- Bilingual comments are encouraged when explaining complex logic, design decisions, compatibility requirements or important limitations.
+- Bilingual comments are optional and should not introduce unnecessary verbosity.
+- Preserve existing upstream comments unless changes are necessary for accuracy or clarity.
+- Preserve existing naming conventions and architectural boundaries.
+- Keep formatting changes limited to the affected code.
+- Avoid repository-wide formatting unless it is an explicitly defined maintenance task.
+- Keep application behavior and documentation changes consistent.
+- Do not introduce unrelated dependencies or framework upgrades.
+
+Changes to coding conventions should be justified and committed separately from functional changes.
+
+## Encoding and line endings
+
+Use UTF-8 without a byte order mark (BOM) for text files unless a specific file format or tool requires otherwise.
+
+Follow the repository's `.gitattributes` settings.
+
+| File type | Working-tree line endings |
+| --- | --- |
+| `.cs` | LF |
+| `.lua` | LF |
+| `.md` | LF |
+| `.json` | LF |
+| `.ps1` | CRLF |
+| `.cmd` | CRLF |
+| Other files | Existing Git attributes and configuration |
+
+Text files should normally end with a newline.
+
+Do not change the repository's line-ending policy merely because the application runs on Windows.
+
+Source file line endings and runtime data formats are separate concerns. Log parsing should retain compatibility with both LF and CRLF.
+
+## Commit messages
+
+Use the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format.
+
+The commit subject should be concise and written in English.
+
+The commit body should contain English and Japanese descriptions, in that order. Both descriptions should convey equivalent technical meaning.
+
+Example:
+
+```text
+feat: add high-resolution capture timing
+
+Preserve subsecond capture timestamps and display them in the
+monitor without changing the existing capture interval settings.
+
+Japanese:
+
+秒未満のキャプチャ時刻を保持し、Monitorに表示する。
+既存の取得間隔設定は変更しない。
+```
+
+Common commit types:
+
+| Type | Purpose |
+| --- | --- |
+| `feat` | New functionality |
+| `fix` | Bug fixes |
+| `docs` | Documentation |
+| `refactor` | Internal restructuring |
+| `perf` | Performance improvements |
+| `test` | Tests |
+| `build` | Build system changes |
+| `style` | Formatting-only changes |
+| `chore` | Other maintenance |
+
+For substantial changes, describe the motivation, implementation, validation results and known limitations where appropriate.
+
+Keep unrelated changes in separate commits.
+
+Automatically generated merge commit messages may retain their default format.
+
+Use UTF-8 for commit messages.
+
+Existing commits are not rewritten solely to adopt these guidelines.
+
+## Documentation and language
+
+Japanese is the primary working language for the maintainer of this fork.
+
+Public project documentation should be maintained in both English and Japanese.
+
+Use separate files for each language:
+
+| English | Japanese |
+| --- | --- |
+| `README.md` | `README.ja.md` |
+| `CHANGELOG.md` | `CHANGELOG.ja.md` |
+| `CONTRIBUTING.md` | `CONTRIBUTING.ja.md` |
+| `docs/ROADMAP.md` | `docs/ROADMAP.ja.md` |
+
+Provide reciprocal language navigation links.
+
+Maintain equivalent technical content in both languages. Update corresponding documents together when changing specifications, requirements, installation instructions or known limitations.
+
+Development notes and investigation records may be written primarily in Japanese. Translate information needed for public documentation or upstream collaboration.
+
+Keep original license texts and copyright notices intact.
+
+## Testing and validation
+
+Run the relevant automated tests before merging functional changes.
+
+The standard build script is:
+
+```powershell
+.\scripts\Build.ps1
+```
+
+This script builds the self-contained Windows application and runs its self-tests.
+
+Changes involving game behavior, UE4SS integration, Lua execution or performance may require additional in-game validation.
+
+When reporting validation results:
+
+- Identify the tested application revision and relevant environment.
+- Record what was actually tested.
+- Distinguish automated tests, archived-log tests and live in-game tests.
+- Clearly identify failed, incomplete and unperformed tests.
+- Do not report a test as passed solely because the implementation appears correct.
+- Document known limitations and unresolved issues.
+
+Documentation-only changes should be reviewed for technical accuracy, translation consistency, valid links, encoding and line endings.
+
+## AI-assisted development
+
+AI-assisted development is permitted and is an established part of this project.
+
+AI-generated code, documentation and analysis must be reviewed before acceptance.
+
+The maintainer remains responsible for design decisions, scope, validation and integration.
+
+AI-generated explanations are not a substitute for source inspection, automated tests or live observations.
+
+Do not invent test results, source references, game mechanics or compatibility claims.
+
+## Versioning and releases
+
+Keep application version information, changelog entries and release tags consistent.
+
+Create release tags only for intentionally selected development milestones.
+
+Prefer annotated Git tags for identified versions.
+
+A Git tag does not by itself constitute publication of a binary release.
+
+Builds intended for distribution should be produced from an identified clean source revision.
+
+Verify the build identity before distributing binaries.
+
+Do not move or replace a published version tag without a specific reason and explicit agreement.
+
+Documentation-only changes do not necessarily require an application version change.
+
+## Distribution and repository hygiene
+
+Do not commit personal configuration files, credentials, local paths, save data, raw game assets, extracted localization tables or object dumps.
+
+Keep local investigation artifacts outside the repository unless their inclusion is explicitly justified, permitted and appropriate.
+
+Respect the project's MIT license and the licenses of third-party components.
+
+Preserve upstream attribution and existing copyright notices.
+
+## Upstream contributions
+
+Changes intended for the upstream project should be isolated from fork-specific branding, language policies and unrelated features.
+
+Use English when communicating with the upstream project unless its maintainers request otherwise.
+
+Follow upstream contribution requirements when submitting issues or pull requests.
+
+The guidelines in this document are not intended to impose this fork's development policies on the upstream project.

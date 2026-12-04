@@ -1,5 +1,7 @@
 # RS2 Campaign Monitor
 
+**English** | [日本語](README.ja.md)
+
 A local, read-only companion for **Romancing SaGa 2: Revenge of the Seven**, aimed at players planning generation jumps. A separate Windows window displays period battles, current Jump Points and the tracked quest. It does not modify the game's UI, save files or campaign values.
 
 This repository is a fork of [Galahaddruid/rs2-campaign-monitor](https://github.com/Galahaddruid/rs2-campaign-monitor), maintained by Lilychic. The initial compatibility update adds support for UE4SS 4.0.0 while retaining support for UE4SS 3.0.1, together with improved build identification and log diagnostics.
@@ -182,4 +184,4 @@ docs/ROADMAP.md       Planned features and generation-counter research
 Start Monitor.cmd    Source/release launcher
 ```
 
-See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md). Generation counters, Dantarg progression and Hiraga/Coppelia tracking are research targets, not features of this release. Campaign editing is not included.
+See the [changelog](CHANGELOG.md), [roadmap](docs/ROADMAP.md) and [contribution guidelines](CONTRIBUTING.md). Generation counters, Dantarg progression and Hiraga/Coppelia tracking are research targets, not features of this release. Campaign editing is not included.

@@ -1,5 +1,7 @@
 # Changelog
 
+**English** | [日本語](CHANGELOG.ja.md)
+
 ## 1.0.0-compat.1
 
 First compatibility update of the Lilychic fork, based on the upstream 1.0 release.

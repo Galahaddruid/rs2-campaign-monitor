@@ -137,12 +137,17 @@ Japanese:
 
 言語ごとにファイルを分離します。
 
+英語版ドキュメントには言語サフィックスを付与せず、翻訳版ドキュメントには日本語版の `_ja.md` のように、アンダースコアに続けて言語タグを付与してください。
+
+本命名規則はMarkdownドキュメントに適用します。ローカライズ用リソースおよびその他のフレームワーク固有のファイルについては、それぞれのフレームワークやツールの命名規則に従ってください。
+
 | 英語 | 日本語 |
 | --- | --- |
-| `README.md` | `README.ja.md` |
-| `CHANGELOG.md` | `CHANGELOG.ja.md` |
-| `CONTRIBUTING.md` | `CONTRIBUTING.ja.md` |
-| `docs/ROADMAP.md` | `docs/ROADMAP.ja.md` |
+| `README.md` | `README_ja.md` |
+| `CHANGELOG.md` | `CHANGELOG_ja.md` |
+| `CONTRIBUTING.md` | `CONTRIBUTING_ja.md` |
+| `docs/ROADMAP.md` | `docs/ROADMAP_ja.md` |
+| `docs/research/TIME-SOURCE-INVESTIGATION.md` | `docs/research/TIME-SOURCE-INVESTIGATION_ja.md` |
 
 対応するファイル間には、相互の言語切り替えリンクを設けてください。
 

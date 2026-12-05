@@ -1,6 +1,6 @@
 # Changelog
 
-**English** | [日本語](CHANGELOG.ja.md)
+**English** | [日本語](CHANGELOG_ja.md)
 
 ## 1.1.1
 

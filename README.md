@@ -1,6 +1,6 @@
 # RS2 Campaign Monitor
 
-**English** | [日本語](README.ja.md)
+**English** | [日本語](README_ja.md)
 
 A local, read-only companion for **Romancing SaGa 2: Revenge of the Seven**, aimed at players planning generation jumps. A separate Windows window displays period battles, current Jump Points and the tracked quest. It does not modify the game's UI, save files or campaign values.
 

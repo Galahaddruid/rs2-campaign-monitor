@@ -1,6 +1,6 @@
 # Contributing to RS2 Campaign Monitor
 
-**English** | [日本語](CONTRIBUTING.ja.md)
+**English** | [日本語](CONTRIBUTING_ja.md)
 
 This document describes the development and contribution guidelines for the Lilychic fork of RS2 Campaign Monitor.
 
@@ -135,14 +135,19 @@ Japanese is the primary working language for the maintainer of this fork.
 
 Public project documentation should be maintained in both English and Japanese.
 
-Use separate files for each language:
+Use separate files for each language.
+
+Use unsuffixed filenames for English documentation and an underscore followed by a language tag for translated documentation, such as `_ja.md` for Japanese.
+
+Apply this convention to Markdown documentation. Localization resources and other framework-specific files should follow the conventions of their respective frameworks or tools.
 
 | English | Japanese |
 | --- | --- |
-| `README.md` | `README.ja.md` |
-| `CHANGELOG.md` | `CHANGELOG.ja.md` |
-| `CONTRIBUTING.md` | `CONTRIBUTING.ja.md` |
-| `docs/ROADMAP.md` | `docs/ROADMAP.ja.md` |
+| `README.md` | `README_ja.md` |
+| `CHANGELOG.md` | `CHANGELOG_ja.md` |
+| `CONTRIBUTING.md` | `CONTRIBUTING_ja.md` |
+| `docs/ROADMAP.md` | `docs/ROADMAP_ja.md` |
+| `docs/research/TIME-SOURCE-INVESTIGATION.md` | `docs/research/TIME-SOURCE-INVESTIGATION_ja.md` |
 
 Provide reciprocal language navigation links.
 

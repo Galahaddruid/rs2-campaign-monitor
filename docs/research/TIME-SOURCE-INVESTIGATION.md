@@ -1,6 +1,6 @@
 # Time source investigation
 
-[日本語](TIME-SOURCE-INVESTIGATION.ja.md)
+[日本語](TIME-SOURCE-INVESTIGATION_ja.md)
 
 - Investigation closed: 2026-12-05 (JST)
 - Scope: RS2 Campaign Monitor fork / Phase 3

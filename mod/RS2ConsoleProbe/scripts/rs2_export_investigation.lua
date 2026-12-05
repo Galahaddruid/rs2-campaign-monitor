@@ -1,4 +1,4 @@
-local paths = require("rs2_paths")
+local paths = require("rs2_common_paths")
 return function()
     local function quote(value)
         return '"' .. tostring(value):gsub('[%z\1-\31\\"]', function(c)

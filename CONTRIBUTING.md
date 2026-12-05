@@ -59,6 +59,10 @@ Follow the existing style of the upstream codebase.
 - Keep application behavior and documentation changes consistent.
 - Do not introduce unrelated dependencies or framework upgrades.
 
+Use `lower_snake_case` filenames for Lua modules maintained by this fork. Prefix project-specific modules with `rs2_`. Preserve framework-required filenames such as the UE4SS entry point `main.lua`.
+
+Keep shared modules focused on their documented responsibilities. Avoid moving unrelated functionality into generic common modules.
+
 Changes to coding conventions should be justified and committed separately from functional changes.
 
 ## Encoding and line endings
@@ -170,6 +174,14 @@ The standard build script is:
 This script builds the self-contained Windows application and runs its self-tests.
 
 Changes involving game behavior, UE4SS integration, Lua execution or performance may require additional in-game validation.
+
+Select regression tests according to the scope and risk of the changes.
+
+Use the latest supported UE4SS version as the primary live validation environment. For older supported versions, focus on compatibility-sensitive behavior and smoke tests unless the changes require broader validation.
+
+Source comparisons, automated tests and archived-log tests may replace in-game tests where they provide sufficient evidence for the affected behavior.
+
+Expand the validation scope when failures or unexpected differences are identified. Do not report omitted tests as passed.
 
 When reporting validation results:
 

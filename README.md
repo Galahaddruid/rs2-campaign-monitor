@@ -123,7 +123,21 @@ If the reader script is missing, the monitor warns and disables auto-capture. In
 - **Technical details:** expands quest/step IDs, the capture log path, monitor version, Git revision, build working-tree state, UE4SS version and log timezone.
 - **Keep window on top:** useful for a second monitor.
 
-Unchecking auto-capture or closing the monitor stops the cycle. If the monitor exits unexpectedly, its permission to capture expires within approximately five seconds. Run one monitor instance per game installation. F7 is an optional development diagnostic export; it is not required for normal use.
+Unchecking auto-capture or closing the monitor stops the cycle. If the monitor exits unexpectedly, its permission to capture expires within approximately five seconds. Run one monitor instance per game installation.
+
+F7 is an optional development diagnostic export; it is not required for normal use. It writes `RS2-quests.json` and `RS2-quest-investigation.json` to the game's `Win64` directory. Diagnostic exports may contain incomplete data or report errors when game objects are unavailable.
+
+The reader consists of five Lua files under `RS2ConsoleProbe/scripts`:
+
+| File | Purpose |
+| --- | --- |
+| `main.lua` | UE4SS entry point |
+| `rs2_console_probe.lua` | Manual and automatic capture, diagnostic key bindings |
+| `rs2_common_paths.lua` | Shared path resolution |
+| `rs2_export_quests.lua` | Quest data export |
+| `rs2_export_investigation.lua` | Detailed investigation data export |
+
+Install all five Lua files together. When upgrading from an earlier version, back up and remove the obsolete Lua modules from the previous layout.
 
 The optimized reader caches object paths and translated titles, not Unreal object references. Repeated captures avoid global searches and full quest scans; log output is buffered outside the game thread. The optimized capture was tested in-game by the author and reported smooth. The first capture or a new quest can require additional lookup work.
 

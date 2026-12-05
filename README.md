@@ -201,8 +201,21 @@ Source and mod code use the included MIT license. The package contains only the 
 src/RS2Monitor/       C# application, tests and reduced quest metadata
 mod/RS2ConsoleProbe/  UE4SS Lua reader and optional diagnostic exporters
 scripts/             Build and launch helpers
+tools/ue4ss/          UE4SS development environment management
+tools/repository/     Repository maintenance tools
 docs/ROADMAP.md       Planned features and generation-counter research
 Start Monitor.cmd    Source/release launcher
 ```
+
+### Development tools
+
+The repository includes optional tools for development and maintenance:
+
+- [UE4SS development tools](tools/ue4ss/README.md): version switching, environment verification and Mod synchronization.
+- [Repository maintenance tools](tools/repository/README.md): line ending verification and normalization.
+
+These tools require PowerShell 7 or later and are not required for ordinary use of the monitor. UE4SS development tools require a separately prepared validation environment.
+
+Keep machine-specific configurations, validation profiles, reference binaries, backups and development logs outside the tracked project files.
 
 See the [changelog](CHANGELOG.md), [roadmap](docs/ROADMAP.md) and [contribution guidelines](CONTRIBUTING.md). Generation counters, Dantarg progression and Hiraga/Coppelia tracking are research targets, not features of this release. Campaign editing is not included.

@@ -244,9 +244,22 @@ Dirty状態のビルドには未コミットの変更が含まれており、コ
 src/RS2Monitor/       C#アプリケーション、テスト、縮小版クエストメタデータ
 mod/RS2ConsoleProbe/  UE4SS Luaリーダー、任意の診断エクスポート機能
 scripts/             ビルドおよび起動用スクリプト
-docs/ROADMAP.md       開発計画および世代カウンターに関する調査
+tools/ue4ss/          UE4SS開発環境管理ツール
+tools/repository/     リポジトリ管理ツール
+docs/ROADMAP_ja.md    開発計画および世代カウンターに関する調査
 Start Monitor.cmd    ソース版・配布版の起動用ランチャー
 ```
+
+### 開発ツール
+
+リポジトリには、開発および保守作業に使用する任意のツールが含まれています。
+
+- [UE4SS開発ツール](tools/ue4ss/README_ja.md)：バージョンの切り替え、環境検証、Modの同期。
+- [リポジトリ管理ツール](tools/repository/README_ja.md)：改行コードの検証および正規化。
+
+これらのツールにはPowerShell 7以降が必要ですが、Monitorの通常利用には必要ありません。UE4SS開発ツールを使用する場合は、別途構築済みの検証環境が必要です。
+
+環境固有の設定、検証用プロファイル、参照バイナリ、バックアップおよび開発ログは、リポジトリの管理対象ファイルに含めないでください。
 
 詳細については、[変更履歴](CHANGELOG_ja.md)、[ロードマップ](docs/ROADMAP_ja.md) および [開発・コントリビューションガイドライン](CONTRIBUTING_ja.md) を参照してください。
 

@@ -87,6 +87,37 @@ Do not change the repository's line-ending policy merely because the application
 
 Source file line endings and runtime data formats are separate concerns. Log parsing should retain compatibility with both LF and CRLF.
 
+Use the repository's line ending normalization tool to check applicable working-tree files before committing:
+
+```powershell
+.\tools\repository\Normalize-LineEndings.ps1 -Check
+```
+
+The tool requires PowerShell 7 or later and follows explicit line ending rules in `.gitattributes`.
+
+Review the preview before applying normalization. Resolve blocking conditions manually, and do not use normalization as a substitute for reviewing the complete diff.
+
+See the [repository maintenance documentation](tools/repository/README.md) for usage, supported file formats and safety limitations.
+
+## Development tools
+
+Keep build and launch helpers under `scripts/` and development or maintenance tools under `tools/`.
+
+Development tools maintained in the repository should:
+
+- Keep machine-specific configuration separate from tracked source files.
+- Avoid hard-coded local installation paths.
+- Document their requirements, supported operations and known limitations.
+- Prefer non-destructive previews and explicit application of changes where appropriate.
+- Preserve unrelated files and provide appropriate recovery procedures.
+- Be validated in an isolated environment before operations that modify a live development environment.
+
+Use the [UE4SS development tools](tools/ue4ss/README.md) when managing a prepared UE4SS validation environment.
+
+Review the synchronization plan before applying Mod changes. Close the game and monitor before applying synchronization or switching UE4SS versions.
+
+Development tools are not runtime dependencies of the monitor and should not be included in ordinary binary release packages.
+
 ## Commit messages
 
 Use the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format.

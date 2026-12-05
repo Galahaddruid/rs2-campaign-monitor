@@ -7,3 +7,6 @@ config.json
 *.log
 *.pdb
 .vs/
+
+# Local development environment configuration
+/tools/ue4ss/dev-config.local.json

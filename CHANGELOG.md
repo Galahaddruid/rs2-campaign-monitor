@@ -2,6 +2,26 @@
 
 **English** | [日本語](CHANGELOG.ja.md)
 
+## 1.1.1
+
+### Changed
+
+- Migrate the target framework from .NET 9 to .NET 11.
+- Use a supported .NET runtime for self-contained Windows x64 builds.
+- Update SDK requirements and document the .NET 11 hardware and operating system requirements.
+- Retain the Windows Forms interface, Lua reader and snapshot schema version 2 without functional changes.
+
+### Validation
+
+- Build and automated regression tests passed using .NET SDK 11.0.100 and runtime 11.0.0.
+- Verified existing UE4SS 3.0.1 and 4.0.0 log handling.
+- Completed reported live regression checks with UE4SS 3.0.1 and 4.0.0.
+
+### Compatibility
+
+- Windows x64 builds require x86-64-v2 instruction set support.
+- Existing timing limitations and UE4SS compatibility restrictions remain applicable.
+
 ## 1.1.0
 
 ### Added

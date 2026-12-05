@@ -36,7 +36,8 @@ AIを利用していることは、コードや情報の正確性を保証する
 
 - Windows x64およびSteam版『ロマンシング サガ2 リベンジオブザセブン』。
 - 別途インストールされたUE4SS **3.0.1** または **4.0.0**。配布パッケージにはUE4SSは含まれていません。
-- 自己完結型のWindowsビルドには.NETランタイムが含まれています。ソースコードからビルドする場合は、Windowsデスクトップ開発に対応した互換性のある.NET SDKが必要です。本プロジェクトは.NET 9をターゲットとしており、このフォークでは.NET 10 SDKを使用したビルドとテストにも成功しています。
+- 自己完結型のWindowsビルドには.NET 11ランタイムが含まれています。ソースコードからビルドする場合は、Windowsデスクトップ開発に対応した.NET 11 SDK、または互換性のある新しいSDKが必要です。
+- Windows x64ビルドには、x86-64-v2命令セットに対応するプロセッサと、[.NET 11](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md) がサポートするWindowsのバージョンが必要です。これらの要件を満たすすべてのWindows環境で、本Monitorの動作を検証済みであることを意味するものではありません。
 
 以下に示すUE4SS 3.0.1および4.0.0の標準的なインストール構造に対応しています。それ以外のローダーバージョン、独自のインストール構造、プラットフォーム、ゲームのエディションについては未検証です。
 
@@ -74,7 +75,7 @@ Monitorは、`Win64` 配下の `ue4ss/UE4SS.dll` の存在を確認すること�
 git clone https://github.com/Lilychic/rs2-campaign-monitor.git
 ```
 
-[.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) または [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) をインストールした後、リポジトリのルートにある **Start Monitor.cmd** を実行してください。
+[.NET 11 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) をインストールした後、リポジトリのルートにある **Start Monitor.cmd** を実行してください。
 
 初回起動時にMonitorのビルドとテストが行われ、`dist/RS2Monitor.exe` が起動します。
 

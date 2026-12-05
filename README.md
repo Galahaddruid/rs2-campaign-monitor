@@ -32,7 +32,8 @@ The project code was developed entirely with AI assistance, with design directio
 
 - Windows x64 and the Steam PC version of Revenge of the Seven.
 - UE4SS **3.0.1** or **4.0.0**, installed separately. The release package does not include UE4SS.
-- The self-contained Windows build includes its .NET runtime. Building from source requires a compatible .NET SDK with Windows desktop support. The project targets .NET 9, and the .NET 10 SDK has also been used successfully to build and test this fork.
+- The self-contained Windows build includes the .NET 11 runtime. Building from source requires the .NET 11 SDK or a compatible newer SDK with Windows desktop support.
+- The Windows x64 build requires a processor supporting the x86-64-v2 instruction set and a Windows version supported by [.NET 11](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md). These requirements do not imply that every supported Windows version has been tested with this monitor.
 
 The standard UE4SS 3.0.1 and 4.0.0 installation layouts described below are supported. Other loader versions, custom layouts, platforms and game editions are not verified.
 
@@ -70,7 +71,7 @@ Clone the repository into any writable directory, or use GitHub's **Code → Dow
 git clone https://github.com/Lilychic/rs2-campaign-monitor.git
 ```
 
-Install the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) or the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), then run **Start Monitor.cmd** at the repository root. It builds and tests the monitor on first launch and starts `dist/RS2Monitor.exe`.
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/11.0), then run **Start Monitor.cmd** at the repository root. It builds and tests the monitor on first launch and starts `dist/RS2Monitor.exe`.
 
 Install UE4SS and copy the `mod` folder's reader as described above. The source archive does not contain a precompiled executable.
 

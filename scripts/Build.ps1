@@ -3,7 +3,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $root 'src/RS2Monitor/RS2Monitor.csproj'
 $output = Join-Path $root 'dist'
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw 'Install the .NET 9 or .NET 10 SDK to build from source.'
+    throw 'Install the .NET 11 SDK to build from source.'
 }
 $workingTreeState = 'unknown'
 

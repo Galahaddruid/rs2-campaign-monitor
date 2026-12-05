@@ -2,6 +2,40 @@
 
 **English** | [日本語](CHANGELOG.ja.md)
 
+## 1.1.0
+
+### Added
+
+- Fractional timestamp display with two fractional digits for UE4SS logs containing fractional seconds.
+- Millisecond-resolution timestamp preservation in the snapshot model.
+- Measurement of elapsed time between consecutive automatic capture starts using Lua's `os.clock()`.
+- Measured capture interval display, independently of the requested capture interval.
+- Regression tests for timestamp preservation, measured intervals, legacy compatibility and monitor display.
+- Japanese documentation and bilingual contribution guidelines.
+- Technical documentation of the time-source investigation and deferred timing approaches.
+
+### Changed
+
+- Retain whole-second timestamp display for logs without fractional timestamps.
+- Extend snapshot schema version 2 with optional timestamp and measured interval fields while preserving backward compatibility.
+- Document the distinction between capture start time, log output time and GUI refresh timing.
+
+### Validation
+
+- Passed automated regression tests and live tests with UE4SS 3.0.1 and 4.0.0.
+- Verified measured intervals during automatic capture, interval changes, and capture restart.
+- Verified correlation between monitor output, UE4SS logs and OBS recordings.
+- Verified recovery after loading a different save.
+
+### Known limitations
+
+- UE4SS 3.0.1 log timestamps retain whole-second resolution.
+- Displayed log timestamps do not necessarily represent the actual capture start time.
+- Automatic capture scheduling remains approximate.
+- The monitor polls the latest capture every 500 ms and may not display intermediate captures.
+- No independent clock calibration or log-output delay compensation is applied.
+- Long-duration timing stability and absolute timestamp accuracy have not been independently verified.
+
 ## 1.0.0-compat.1
 
 First compatibility update of the Lilychic fork, based on the upstream 1.0 release.

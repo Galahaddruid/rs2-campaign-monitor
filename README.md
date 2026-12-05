@@ -118,6 +118,7 @@ If the reader script is missing, the monitor warns and disables auto-capture. In
 
 - **F6 in the game:** manual capture.
 - **Auto-capture:** off by default, with a default interval of **500 ms**. Accepted range: 100–60000 ms. Scheduling uses 100 ms increments and rounds up; timing is approximate.
+- **Measured interval:** shows the measured time between consecutive automatic capture starts in milliseconds. A dash (—) indicates that no measurement is available.
 - **Technical details:** expands quest/step IDs, the capture log path, monitor version, Git revision, build working-tree state, UE4SS version and log timezone.
 - **Keep window on top:** useful for a second monitor.
 
@@ -137,9 +138,12 @@ The optimized reader caches object paths and translated titles, not Unreal objec
 - UE4SS 3.0.1 log timestamps are interpreted as UTC. UE4SS 4.0.0 timestamps use the timezone declared in the log header.
 - When timezone metadata is unavailable, logs identified as UE4SS 3.0.1 are treated as UTC. Otherwise, the monitor falls back to timestamp-format-based interpretation: timestamps without fractional seconds are treated as UTC, while fractional timestamps are treated as local time.
 - Unsupported timezone identifiers and ambiguous or invalid daylight-saving timestamps are rejected rather than silently converted.
-- Fractional log timestamps are accepted, but capture timestamps are currently stored and displayed with second-level resolution.
-- The requested capture interval is not a measurement of the actual capture interval. The monitor refreshes its display independently of the Lua capture loop.
-- Automatic capture output is buffered, so the UE4SS log timestamp may differ from the actual capture start time.
+- Fractional log timestamps are stored with millisecond resolution and displayed with two fractional digits (10 ms resolution). Whole-second timestamps, including those from UE4SS 3.0.1, are displayed without fabricated fractional digits.
+- The requested capture interval is a scheduling target. The measured interval is the elapsed time between consecutive automatic capture starts, measured using Lua's `os.clock()` on the supported Windows/MSVC environment.
+- The measured interval is unavailable for manual captures, the first automatic capture, or when no valid preceding measurement exists after a detected stop, restart, interval change, capture execution error or clock anomaly.
+- The monitor polls the latest capture every 500 ms, independently of the Lua capture loop. Intermediate captures may not appear on screen, but remain available in the UE4SS log.
+- For UE4SS log input, the `Captured at:` label displays the log timestamp in local time. Automatic capture output is buffered, so this timestamp does not necessarily represent the actual capture start time.
+- Timestamp resolution does not guarantee equivalent absolute timing accuracy. No independent clock calibration or log-output delay compensation is applied.
 
 ## Building and testing
 
@@ -157,7 +161,9 @@ Additional regression tests cover:
 
 - Legacy and nested UE4SS installation layouts.
 - Capture-control path resolution.
-- Legacy and fractional log timestamps.
+- Legacy and fractional log timestamps, including millisecond preservation and timezone conversion.
+- Measured capture intervals, missing or invalid interval values, and compatibility with existing logs and snapshots.
+- Fractional timestamp and measured interval display in the monitor.
 - UE4SS version and timezone header parsing.
 - Explicit UTC and local timezone conversion.
 - Incomplete captures and previous-session exclusion.

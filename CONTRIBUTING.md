@@ -193,6 +193,22 @@ Do not invent test results, source references, game mechanics or compatibility c
 
 Keep application version information, changelog entries and release tags consistent.
 
+Use [Semantic Versioning 2.0.0](https://semver.org/) as the basis for application versioning, starting with version 1.1.0.
+
+- MAJOR: incompatible changes to supported public interfaces or documented compatibility contracts.
+- MINOR: backward-compatible functionality additions.
+- PATCH: backward-compatible bug fixes.
+
+Evaluate the impact on documented user-facing behavior, supported environments and data compatibility when selecting a version increment.
+
+Development commits, documentation-only changes and internal refactoring do not automatically require a version increment.
+
+Determine the next application version when preparing an intentionally selected development milestone. Update the application version and both language editions of the changelog before creating its release tag.
+
+Use Git revision and working-tree state metadata to distinguish development builds from identified clean builds.
+
+Preserve historical version identifiers and tags, including versions created before this policy was adopted.
+
 Create release tags only for intentionally selected development milestones.
 
 Prefer annotated Git tags for identified versions.

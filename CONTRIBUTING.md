@@ -213,9 +213,13 @@ Create release tags only for intentionally selected development milestones.
 
 Prefer annotated Git tags for identified versions.
 
+Use `lilychic/vMAJOR.MINOR.PATCH` for new stable version tags created by this fork. Preserve existing upstream and fork tags without renaming them.
+
 A Git tag does not by itself constitute publication of a binary release.
 
 Builds intended for distribution should be produced from an identified clean source revision.
+
+Use a supported .NET runtime for new binary releases. Record the SDK version, target framework, runtime version and target architecture used for distribution builds.
 
 Verify the build identity before distributing binaries.
 

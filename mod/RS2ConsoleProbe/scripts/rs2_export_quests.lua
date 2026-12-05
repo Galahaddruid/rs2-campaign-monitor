@@ -1,4 +1,4 @@
-local paths = require("rs2_paths")
+local paths = require("rs2_common_paths")
 -- Read-only game queries. Invoked manually on the game thread by F7.
 return function()
     local output = paths.win64 .. "/RS2-quests.json"
@@ -53,5 +53,5 @@ return function()
     assert(ok, err)
     assert(closed, closeError)
     print("[RS2Probe] Quest export completed: " .. #rows .. " records -> " .. output .. "\n")
-    dofile(paths.scripts .. "/export-investigation.lua")()
+    dofile(paths.scripts .. "/rs2_export_investigation.lua")()
 end

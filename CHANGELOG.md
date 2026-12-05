@@ -10,17 +10,26 @@
 - Use a supported .NET runtime for self-contained Windows x64 builds.
 - Update SDK requirements and document the .NET 11 hardware and operating system requirements.
 - Retain the Windows Forms interface, Lua reader and snapshot schema version 2 without functional changes.
+- Separate the UE4SS entry point from the Lua capture implementation.
+- Standardize Lua module filenames and preserve shared path resolution and dynamic diagnostic exporter loading.
+- Standardize Japanese Markdown documentation filenames using the `_ja.md` suffix.
 
 ### Validation
 
 - Build and automated regression tests passed using .NET SDK 11.0.100 and runtime 11.0.0.
 - Verified existing UE4SS 3.0.1 and 4.0.0 log handling.
 - Completed reported live regression checks with UE4SS 3.0.1 and 4.0.0.
+- Passed targeted live regression checks after the Lua module refactoring with UE4SS 4.0.0 and compatibility smoke tests with UE4SS 3.0.1.
+- Verified Lua initialization, capture output and completion of both diagnostic exports using the corresponding UE4SS logs.
 
 ### Compatibility
 
 - Windows x64 builds require x86-64-v2 instruction set support.
 - Existing timing limitations and UE4SS compatibility restrictions remain applicable.
+
+### Known limitations
+
+- The optional F7 diagnostic exporter may report an error when a class default object cannot be obtained. This behavior was also observed before the Lua module refactoring. Export completion does not guarantee that all investigation data is available.
 
 ## 1.1.0
 

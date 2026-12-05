@@ -3,6 +3,7 @@ local paths = require("rs2_paths")
 local pending = false
 local automatic = false
 local captureLines, completedCapture = nil, nil
+local previousAutoStart, previousAutoInterval = nil, nil
 local objectPaths, questPaths, titles = {}, {}, {}
 -- Cache strings only. Resolve fresh wrappers on the game thread each time.
 local function objectPath(object)
@@ -263,9 +264,21 @@ local function captureQuest()
         end
     end
 end
-local function capture()
+local function capture(interval)
+    local started = automatic and os.clock() or nil
     log("--- capture " .. os.date("%H:%M:%S") .. " ---")
     log("CaptureMode = " .. (automatic and "automatic" or "manual"))
+
+    if automatic then
+        if started >= 0 and previousAutoStart and
+            started >= previousAutoStart and previousAutoInterval == interval then
+            log("CaptureIntervalMs = " ..
+                math.floor((started - previousAutoStart) * 1000 + 0.5))
+        end
+        previousAutoStart = started >= 0 and started or nil
+        previousAutoInterval = interval
+    end
+
     local resolved = automatic and resolveUnique("BP_GamePlayDataManager_C") or nil
     local candidates = automatic and (resolved and {resolved} or {}) or (FindAllOf("BP_GamePlayDataManager_C") or {})
     local manager = nil
@@ -325,7 +338,7 @@ else
         end)
         if not ok then pending = false; log("Queue ERROR: " .. tostring(err)) end
     end)
-    log("READY v9 - reduced lookup cost and buffered automatic capture.")
+    log("READY v10 - measured automatic capture intervals.")
 end
 
 -- No UObject is retained between samples. The lease expires if the monitor exits.
@@ -338,6 +351,9 @@ LoopAsync(100, function()
         print(output)
     end
     local interval = automaticSettings()
+    if interval ~= previousAutoInterval then
+        previousAutoStart = nil
+    end
     if not interval then
         elapsed = 0
         if not pending then objectPaths, questPaths, titles = {}, {}, {} end
@@ -349,21 +365,29 @@ LoopAsync(100, function()
     pending = true
     local queued, failure = pcall(function()
         ExecuteInGameThread(function()
-            if automaticSettings() then
+            local activeInterval = automaticSettings()
+            if activeInterval then
                 automatic = true
                 captureLines = {}
-                local ok, err = pcall(capture)
+                local ok, err = pcall(capture, activeInterval)
                 if not ok then
+                    previousAutoStart = nil
                     objectPaths, questPaths, titles = {}, {}, {}
                     log("Automatic capture ERROR: " .. tostring(err))
                 end
                 completedCapture = table.concat(captureLines)
                 captureLines = nil
                 automatic = false
+            else
+                previousAutoStart = nil
             end
             pending = false
         end)
     end)
-    if not queued then pending = false; log("Automatic queue ERROR: " .. tostring(failure)) end
+    if not queued then
+        pending = false
+        previousAutoStart = nil
+        log("Automatic queue ERROR: " .. tostring(failure))
+    end
     return false
 end)

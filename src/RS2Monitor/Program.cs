@@ -47,6 +47,8 @@ public sealed record Snapshot(
 {
     public string Mode { get; init; } = "automatic";
     public QuestSnapshot? Quest { get; init; }
+    public long? TimestampUtcMilliseconds { get; init; }
+    public long? CaptureIntervalMs { get; init; }
     public long? BattleMod16 => PeriodBattles % 16;
     public bool HighlightBattleCounter => CurrentJumpPoint is >= 8 and <= 14 &&
         BattleMod16 is long remainder && remainder <= CurrentJumpPoint;
@@ -56,6 +58,10 @@ public sealed record Snapshot(
         var s = JsonSerializer.Deserialize<Snapshot>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new JsonException("Empty JSON.");
         if (s.SchemaVersion != 2 || s.Mode is not ("automatic" or "manual") || s.Sequence < 0 || s.TimestampUtc < 0 || s.TimestampUtc > 253402300799 ||
+            (s.TimestampUtcMilliseconds is long ms &&
+                (ms < 0 || ms > 253402300799999 || ms / 1000 != s.TimestampUtc)) ||
+            (s.CaptureIntervalMs is long interval &&
+                (interval < 0 || s.Mode != "automatic")) ||
             s.Status is not ("ok" or "unavailable" or "error") ||
             s.PeriodBattles < 0 || s.TotalBattles < 0 || s.PeriodBattles > s.TotalBattles ||
             s.CurrentJumpPoint < 0 || s.PreJumpPoint < 0 || s.TotalJumpPoint < 0 ||
@@ -218,11 +224,18 @@ internal static class ProbeLog
             numbers[field.Groups["key"].Value] = value;
         }
         if (numbers.Count != 5) return null;
-        timeZone ??= block.Groups["fraction"].Success
+        var fraction = block.Groups["fraction"];
+
+        timeZone ??= fraction.Success
             ? TimeZoneInfo.Local
             : TimeZoneInfo.Utc;
 
-        if (!DateTime.TryParseExact(block.Groups["date"].Value, "yyyy-MM-dd HH:mm:ss",
+        var timestamp = block.Groups["date"].Value + fraction.Value;
+        var format = fraction.Success
+            ? "yyyy-MM-dd HH:mm:ss.FFFFFFF"
+            : "yyyy-MM-dd HH:mm:ss";
+
+        if (!DateTime.TryParseExact(timestamp, format,
             CultureInfo.InvariantCulture, DateTimeStyles.None, out var wallTime))
             return null;
 
@@ -241,9 +254,21 @@ internal static class ProbeLog
             QuestField("QuestId"), QuestField("QuestTitleId"), QuestField("QuestStepId"),
             int.TryParse(QuestField("QuestStepIndex"), out var step) ? step : null)
             { LocalizedTitle = QuestField("QuestTitleLocalized"), TakeoverPolicy = QuestField("QuestTakeoverName") };
+        var mode = QuestField("CaptureMode") == "automatic" ? "automatic" : "manual";
+        long? measuredInterval = mode == "automatic" &&
+            long.TryParse(QuestField("CaptureIntervalMs"), NumberStyles.None,
+                CultureInfo.InvariantCulture, out var intervalMs)
+            ? intervalMs : null;
+
         var snapshot = new Snapshot(2, block.Index, time.ToUnixTimeSeconds(), "ok",
             numbers["PeriodBattleCount"], numbers["TotalBattleCount"], numbers["CurrentJumpPoint"],
-            numbers["PreJumpPoint"], numbers["TotalJumpPoint"]) { Mode = QuestField("CaptureMode") == "automatic" ? "automatic" : "manual", Quest = quest };
+            numbers["PreJumpPoint"], numbers["TotalJumpPoint"])
+        {
+            Mode = mode,
+            Quest = quest,
+            TimestampUtcMilliseconds = fraction.Success ? time.ToUnixTimeMilliseconds() : null,
+            CaptureIntervalMs = measuredInterval
+        };
         return Snapshot.Parse(JsonSerializer.Serialize(snapshot));
     }
 }
@@ -303,7 +328,8 @@ internal sealed class Reader(string path, bool logSource = false)
             }
 
             if (Last is null || next.Sequence != Last.Sequence ||
-                next.TimestampUtc != Last.TimestampUtc)
+                next.TimestampUtc != Last.TimestampUtc ||
+                next.TimestampUtcMilliseconds != Last.TimestampUtcMilliseconds)
                 changed.Restart();
 
             Last = next;
@@ -336,6 +362,7 @@ internal sealed class MonitorForm : Form
     readonly Label questHeading = new() { AutoSize = true, Margin = new Padding(0, 20, 0, 4) };
     readonly Label questTitle = new() { AutoSize = true, Font = new Font("Segoe UI", 13, FontStyle.Bold), MaximumSize = new Size(620, 0) };
     readonly Label sampleTime = new() { AutoSize = true };
+    readonly Label actualInterval = new() { AutoSize = true };
     readonly Label technicalValues = new() { AutoSize = true, MaximumSize = new Size(610, 0) };
     readonly CheckBox autoCapture = new() { Text = "Auto-capture", AutoSize = true };
     readonly NumericUpDown captureInterval = new() { Minimum = 100, Maximum = 60000, Increment = 100, Value = 500, Width = 100 };
@@ -395,6 +422,7 @@ internal sealed class MonitorForm : Form
         captureHelp.Text = logSource ? "Press F6 in-game to capture manually" : "Reading file";
         layout.Controls.Add(captureHelp);
         layout.Controls.Add(sampleTime);
+        layout.Controls.Add(actualInterval);
         if (gameDirectory is not null)
         {
             layout.Controls.Add(new Label { Text = "Game directory", AutoSize = true, Margin = new Padding(0, 12, 0, 0) });
@@ -493,7 +521,13 @@ internal sealed class MonitorForm : Form
         battleModulo.Text = $"Battles % 16:  {N(s?.BattleMod16)}";
         battleCounter.ForeColor = battleModulo.ForeColor = s?.HighlightBattleCounter == true ? Color.Red : Color.Black;
         nextMultiple.Text = $"Until next multiple of 16:  {N(s?.BattlesToNextMultiple16)}";
-        sampleTime.Text = s is null ? "Waiting for valid data" : $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(s.TimestampUtc).ToLocalTime():dd/MM HH:mm:ss}";
+        sampleTime.Text = s is null ? "Waiting for valid data" :
+            s.TimestampUtcMilliseconds is long ms
+                ? $"Captured at: {DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime():dd/MM HH:mm:ss.ff}"
+                : $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(s.TimestampUtc).ToLocalTime():dd/MM HH:mm:ss}";
+        actualInterval.Text = s?.CaptureIntervalMs is long measuredMs
+            ? $"Measured interval: {measuredMs} ms"
+            : "Measured interval: —";
         var q = s?.Quest;
         var questEvent = questEvents.Lookup(q);
         var heading = q?.Status switch
@@ -564,6 +598,41 @@ internal static class SelfTest
                 Check((valid with { CurrentJumpPoint = jp, PeriodBattles = battles }).HighlightBattleCounter ==
                     (jp >= 8 && jp <= 14 && battles % 16 <= jp));
             Check(Snapshot.Parse(JsonSerializer.Serialize(valid)).BattlesToNextMultiple16 == 16);
+
+            var precise = valid with { TimestampUtcMilliseconds = now * 1000 + 376 };
+            Check(Snapshot.Parse(JsonSerializer.Serialize(precise))
+                .TimestampUtcMilliseconds == now * 1000 + 376);
+
+            var measured = valid with { CaptureIntervalMs = 103 };
+            Check(Snapshot.Parse(JsonSerializer.Serialize(measured))
+                .CaptureIntervalMs == 103);
+            Check(Snapshot.Parse(JsonSerializer.Serialize(valid)).CaptureIntervalMs is null);
+
+            foreach (var invalidInterval in new[]
+            {
+                valid with { CaptureIntervalMs = -1 },
+                valid with { Mode = "manual", CaptureIntervalMs = 103 }
+            })
+            {
+                bool rejected = false;
+                try { Snapshot.Parse(JsonSerializer.Serialize(invalidInterval)); }
+                catch (JsonException) { rejected = true; }
+                Check(rejected);
+            }
+
+            foreach (var invalidMilliseconds in new long[]
+                { -1, (now + 1) * 1000, 253402300800000 })
+            {
+                bool rejected = false;
+                try
+                {
+                    Snapshot.Parse(JsonSerializer.Serialize(
+                        valid with { TimestampUtcMilliseconds = invalidMilliseconds }));
+                }
+                catch (JsonException) { rejected = true; }
+                Check(rejected);
+            }
+
             foreach (var json in new[] { "{}", "null", JsonSerializer.Serialize(valid with { SchemaVersion = 1 }), JsonSerializer.Serialize(valid with { PeriodBattles = -1 }), JsonSerializer.Serialize(valid with { TotalBattles = null }), JsonSerializer.Serialize(valid with { PeriodBattles = 42 }) })
             {
                 bool rejected = false;
@@ -573,6 +642,7 @@ internal static class SelfTest
             // Exercise Lua's lowercase field names and the live form's reader.
             File.WriteAllText(path, "{\"schemaVersion\":2,\"sequence\":2,\"timestampUtc\":" + now + ",\"status\":\"ok\",\"periodBattles\":9,\"totalBattles\":50,\"currentJumpPoint\":7,\"preJumpPoint\":6,\"totalJumpPoint\":7}");
             reader.Poll(); Check(reader.Last?.CurrentJumpPoint == 7 && reader.Last.TotalBattles == 50);
+            Check(reader.Last is { TimestampUtcMilliseconds: null });
             var log = "[2026-09-25 11:00:00] [Lua] [RS2Probe] --- capture 08:00:00 ---\n" +
                 "[RS2Probe] PeriodBattleCount = 9\n[RS2Probe] TotalBattleCount = 50\n" +
                 "[RS2Probe] CurrentJumpPoint = 7\n[RS2Probe] PreJumpPoint = 6\n[RS2Probe] TotalJumpPoint = 7\n";
@@ -596,6 +666,7 @@ internal static class SelfTest
             var legacyTimestamp = new DateTimeOffset(
                 2026, 9, 25, 11, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
             Check(ProbeLog.Parse(log)?.TimestampUtc == legacyTimestamp);
+            Check(ProbeLog.Parse(log) is { TimestampUtcMilliseconds: null });
 
             // UE4SS 4.0.0 fractional timestamps and local time.
             var modernLog = log.Replace(
@@ -615,14 +686,48 @@ internal static class SelfTest
                 TotalJumpPoint: 7
             });
             Check(ProbeLog.Parse(modernLog)?.TimestampUtc == localTimestamp);
+            Check(ProbeLog.Parse(modernLog)?.TimestampUtcMilliseconds ==
+                localTimestamp * 1000 + 376);
             Check(ProbeLog.Parse(modernLog.Replace(".3768019", ".376"))
                 ?.TimestampUtc == localTimestamp);
+            Check(ProbeLog.Parse(modernLog.Replace(".3768019", ".376"))
+                ?.TimestampUtcMilliseconds == localTimestamp * 1000 + 376);
+            Check(ProbeLog.Parse(modernLog.Replace(".3768019", ".5"))
+                ?.TimestampUtcMilliseconds == localTimestamp * 1000 + 500);
+            Check(ProbeLog.Parse(modernLog.Replace(".3768019", ".0000000"))
+                ?.TimestampUtcMilliseconds == localTimestamp * 1000);
+            Check(ProbeLog.Parse(modernLog.Replace(".3768019", ".9999999"))
+                ?.TimestampUtcMilliseconds == localTimestamp * 1000 + 999);
 
             // Automatic capture with multiline output.
             var modernAutoLog = modernLog.Replace(
                 "[RS2Probe] --- end capture ---",
                 "[RS2Probe] CaptureMode = automatic\n[RS2Probe] --- end capture ---");
             Check(ProbeLog.Parse(modernAutoLog)?.Mode == "automatic");
+            Check(ProbeLog.Parse(modernAutoLog)?.TimestampUtcMilliseconds ==
+                localTimestamp * 1000 + 376);
+            Check(ProbeLog.Parse(modernAutoLog) is { CaptureIntervalMs: null });
+
+            var measuredLog = modernAutoLog.Replace(
+                "[RS2Probe] CaptureMode = automatic\n",
+                "[RS2Probe] CaptureMode = automatic\n[RS2Probe] CaptureIntervalMs = 103\n");
+
+            Check(ProbeLog.Parse(measuredLog) is
+                { Mode: "automatic", CaptureIntervalMs: 103 });
+            Check(ProbeLog.Parse(measuredLog.Replace("CaptureIntervalMs = 103", "CaptureIntervalMs = -1"))
+                is { CaptureIntervalMs: null });
+            Check(ProbeLog.Parse(measuredLog.Replace("CaptureIntervalMs = 103", "CaptureIntervalMs = invalid"))
+                is { CaptureIntervalMs: null });
+            Check(ProbeLog.Parse(measuredLog.Replace("CaptureIntervalMs = 103", "CaptureIntervalMs = 65000"))
+                is { CaptureIntervalMs: 65000 });
+            Check(ProbeLog.Parse(measuredLog.Replace("CaptureMode = automatic", "CaptureMode = manual"))
+                is { Mode: "manual", CaptureIntervalMs: null });
+            Check(ProbeLog.Parse(measuredLog + modernAutoLog)
+                is { Mode: "automatic", CaptureIntervalMs: null });
+
+            var legacyMeasuredLog = measuredLog.Replace(".3768019", "");
+            Check(ProbeLog.Parse(legacyMeasuredLog) is
+                { CaptureIntervalMs: 103, TimestampUtcMilliseconds: null });
 
             // Manual capture with a timestamp on each line.
             var prefixedLog = modernLog.Replace(
@@ -670,6 +775,8 @@ internal static class SelfTest
 
             Check(ProbeLog.Parse(modernLog, modernHeader.ResolveTimeZone())
                 ?.TimestampUtc == tokyoTimestamp);
+            Check(ProbeLog.Parse(modernLog, modernHeader.ResolveTimeZone())
+                ?.TimestampUtcMilliseconds == tokyoTimestamp * 1000 + 376);
 
             // Fractional timestamps explicitly marked as UTC.
             var utcHeader = ProbeLogHeader.Parse(
@@ -679,6 +786,8 @@ internal static class SelfTest
             Check(utcHeader.TimeZoneId == "UTC");
             Check(ProbeLog.Parse(modernLog, utcHeader.ResolveTimeZone())
                 ?.TimestampUtc == legacyTimestamp);
+            Check(ProbeLog.Parse(modernLog, utcHeader.ResolveTimeZone())
+                ?.TimestampUtcMilliseconds == legacyTimestamp * 1000 + 376);
 
             // Metadata remains available when the capture is beyond the log tail.
             File.WriteAllText(path,
@@ -690,6 +799,8 @@ internal static class SelfTest
             Check(headerReader.Ue4ssVersion == "4.0.0");
             Check(headerReader.LogTimeZone == "Asia/Tokyo");
             Check(headerReader.Last?.TimestampUtc == tokyoTimestamp);
+            Check(headerReader.Last?.TimestampUtcMilliseconds ==
+                tokyoTimestamp * 1000 + 376);
 
             // Do not silently accept an unknown timezone.
             File.WriteAllText(path,
@@ -711,6 +822,18 @@ internal static class SelfTest
             form.Show();
             Application.DoEvents();
             var layout = (FlowLayoutPanel)form.Controls[0];
+            var sampleLabel = layout.Controls.OfType<Label>()
+                .Single(label => label.Text.StartsWith("Captured at: "));
+            var actualIntervalLabel = layout.Controls.OfType<Label>()
+                .Single(label => label.Text.StartsWith("Measured interval: "));
+
+            Check(actualIntervalLabel.Text == "Measured interval: —");
+
+            Check(sampleLabel.Text ==
+                $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(legacyTimestamp).ToLocalTime():dd/MM HH:mm:ss}");
+
+            File.WriteAllText(path, modernHeaderText + modernLog);
+
             var captureControls = layout.Controls.OfType<FlowLayoutPanel>().First();
             var auto = captureControls.Controls.OfType<CheckBox>().Single();
             var interval = captureControls.Controls.OfType<NumericUpDown>().Single();
@@ -718,8 +841,22 @@ internal static class SelfTest
             Check(!auto.Checked && interval.Value == 500);
             auto.Checked = true;
             Check(File.ReadAllText(controlFile).StartsWith("v1 500 "));
+            Check(sampleLabel.Text ==
+                $"Captured at: {DateTimeOffset.FromUnixTimeMilliseconds(tokyoTimestamp * 1000 + 376).ToLocalTime():dd/MM HH:mm:ss.ff}");
+
+            var freshMeasuredLog = measuredLog.Replace(
+                "2026-09-25 11:00:00.3768019",
+                DateTimeOffset.UtcNow.ToString("yyyy-MM-dd HH:mm:ss.fffffff",
+                    CultureInfo.InvariantCulture));
+            File.WriteAllText(path,
+                modernHeaderText.Replace("Asia/Tokyo", "UTC") + freshMeasuredLog);
+            interval.Value = 100;
+            Check(actualIntervalLabel.Text == "Measured interval: 103 ms");
+
+            File.WriteAllText(path, questLog);
             interval.Value = 5000;
             Check(File.ReadAllText(controlFile).StartsWith("v1 5000 "));
+            Check(actualIntervalLabel.Text == "Measured interval: —");
             auto.Checked = false;
             Check(File.ReadAllText(controlFile).Trim() == "off");
             interval.Value = 500;

@@ -10,7 +10,34 @@ namespace RS2Monitor;
 internal static class BuildIdentity
 {
     static readonly string[] versionParts =
-        Application.ProductVersion.Split('+', 2);
+        GetProductVersion().Split('+', 2);
+
+    static string GetProductVersion()
+    {
+        var assembly = Assembly.GetEntryAssembly();
+        var version = assembly
+            ?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion;
+
+        if (!string.IsNullOrEmpty(version))
+            return version;
+
+        var path = assembly?.Location;
+
+        if (string.IsNullOrEmpty(path))
+            path = Environment.ProcessPath;
+
+        if (!string.IsNullOrEmpty(path))
+        {
+            version = FileVersionInfo.GetVersionInfo(path)
+                .ProductVersion?.Trim();
+
+            if (!string.IsNullOrEmpty(version))
+                return version;
+        }
+
+        return "1.0.0.0";
+    }
 
     public static string Version => versionParts[0];
 

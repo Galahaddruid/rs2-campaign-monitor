@@ -17,6 +17,40 @@ internal static class SelfTest
         try
         {
             static void Check(bool condition) { if (!condition) throw new Exception("Assertion failed"); }
+            // Build identity must agree with the published assembly metadata.
+            var identityAssembly = typeof(BuildIdentity).Assembly;
+            Check(Assembly.GetEntryAssembly() == identityAssembly);
+
+            var informationalVersion = identityAssembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion
+                ?? throw new Exception("Missing informational version");
+            Check(!string.IsNullOrEmpty(informationalVersion));
+            Check(informationalVersion == Application.ProductVersion);
+
+            var identityParts = informationalVersion.Split('+', 2);
+            Check(BuildIdentity.Version == identityParts[0]);
+
+            var expectedTreeState = identityAssembly
+                .GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(attribute => attribute.Key == "WorkingTreeState")
+                ?.Value ?? "unknown";
+            Check(BuildIdentity.WorkingTreeState == expectedTreeState);
+
+            var expectedRevision = "unknown";
+            if (identityParts.Length == 2 &&
+                Regex.IsMatch(identityParts[1], @"\A[0-9a-fA-F]{7,64}\z"))
+            {
+                expectedRevision = identityParts[1][..7] +
+                    (expectedTreeState switch
+                    {
+                        "clean" => "",
+                        "dirty" => " (dirty)",
+                        _ => " (state unknown)"
+                    });
+            }
+            Check(BuildIdentity.GitRevision == expectedRevision);
+
             ConfigurationTests.Run(testDirectory);
             var reader = new Reader(path);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

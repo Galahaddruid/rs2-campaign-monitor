@@ -275,8 +275,16 @@ internal static class SelfTest
             var interval = captureControls.Controls.OfType<NumericUpDown>().Single();
             var controlFile = Path.Combine(testDirectory, "RS2-auto-capture.txt");
             Check(!auto.Checked && interval.Value == 500);
+            var leaseStart = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             auto.Checked = true;
-            Check(File.ReadAllText(controlFile).StartsWith("v1 500 "));
+            var leaseEnd = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var lease = File.ReadAllText(controlFile);
+            var leaseParts = lease.TrimEnd('\n').Split(' ');
+            Check(leaseParts.Length == 3 &&
+                leaseParts[0] == "v1" && leaseParts[1] == "500" &&
+                long.TryParse(leaseParts[2], out var expires) &&
+                expires >= leaseStart + 5 && expires <= leaseEnd + 5 &&
+                lease.EndsWith("\n"));
             Check(sampleLabel.Text ==
                 $"Captured at: {DateTimeOffset.FromUnixTimeMilliseconds(tokyoTimestamp * 1000 + 376).ToLocalTime():dd/MM HH:mm:ss.ff}");
 
@@ -309,7 +317,43 @@ internal static class SelfTest
             form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
             var preview = Environment.GetEnvironmentVariable("RS2_TEST_PREVIEW");
             if (!string.IsNullOrEmpty(preview)) bitmap.Save(preview);
+            // Capture control failure and recovery.
+            auto.Checked = true;
+            using (File.Open(controlFile, FileMode.Open,
+                FileAccess.ReadWrite, FileShare.None))
+            {
+                interval.Value = 1000;
+                Check(layout.Controls.OfType<Label>().Any(label =>
+                    label.Text == "Could not configure auto-capture"));
+            }
+
+            interval.Value = 500;
+            Check(File.ReadAllText(controlFile).StartsWith("v1 500 "));
+            Check(!layout.Controls.OfType<Label>().Any(label =>
+                label.Text == "Could not configure auto-capture"));
+
+            // Closing an active monitor must disable capture.
             form.Close();
+            Check(File.ReadAllText(controlFile) == "off\n");
+
+            // Demo and JSON input must not modify the control file.
+            File.WriteAllText(controlFile, "sentinel\n");
+            File.WriteAllText(path, JsonSerializer.Serialize(valid));
+            foreach (var mode in new[]
+            {
+                (Demo: true, LogSource: true),
+                (Demo: false, LogSource: false)
+            })
+            {
+                using (var inactive = new MonitorForm(
+                    path, mode.Demo, mode.LogSource))
+                {
+                    Check(File.ReadAllText(controlFile) == "sentinel\n");
+                }
+
+                Check(File.ReadAllText(controlFile) == "sentinel\n");
+            }
+
             return 0;
         }
         catch (Exception e) { File.WriteAllText(path + ".failure.txt", e.ToString()); return 1; }

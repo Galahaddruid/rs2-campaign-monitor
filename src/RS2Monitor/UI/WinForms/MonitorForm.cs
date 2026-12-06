@@ -22,9 +22,7 @@ internal sealed class MonitorForm : Form
     readonly CheckBox autoCapture = new() { Text = "Auto-capture", AutoSize = true };
     readonly NumericUpDown captureInterval = new() { Minimum = 100, Maximum = 60000, Increment = 100, Value = 500, Width = 100 };
     readonly Label captureHelp = new() { AutoSize = true };
-    readonly string? controlPath;
-    string? controlError;
-    long lastLease;
+    readonly CaptureController captureController;
     readonly Label questValues = new() { AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(0, 6, 0, 16) };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 500 };
     readonly Reader reader;
@@ -34,11 +32,8 @@ internal sealed class MonitorForm : Form
     public MonitorForm(string path, bool demo, bool logSource = false, string? gameDirectory = null, Action? configure = null)
     {
         this.demo = demo;
-        controlPath = !demo && logSource
-            ? Path.Combine(
-                Configuration.CaptureControlDirectory(path, gameDirectory),
-                "RS2-auto-capture.txt")
-            : null;
+        captureController = new CaptureController(
+            path, demo, logSource, gameDirectory);
         reader = new Reader(path, logSource);
         Text = $"RS2 · Campaign Monitor · Lilychic {BuildIdentity.Version}";
         ClientSize = new Size(700, 680);
@@ -54,7 +49,7 @@ internal sealed class MonitorForm : Form
         captureControls.Controls.Add(autoCapture);
         captureControls.Controls.Add(captureInterval);
         captureControls.Controls.Add(new Label { Text = "ms", AutoSize = true, Margin = new Padding(4, 5, 0, 0) });
-        autoCapture.Enabled = captureInterval.Enabled = controlPath is not null;
+        autoCapture.Enabled = captureInterval.Enabled = captureController.IsAvailable;
         if (gameDirectory is not null && !File.Exists(Path.Combine(Configuration.Ue4ssRoot(gameDirectory), "Mods", "RS2ConsoleProbe", "scripts", "main.lua")))
         {
             autoCapture.Enabled = captureInterval.Enabled = false;
@@ -117,17 +112,8 @@ internal sealed class MonitorForm : Form
     }
     void UpdateCaptureControl(bool force = false)
     {
-        if (controlPath is null) return;
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (!force && (!autoCapture.Checked || now == lastLease)) return;
-        try
-        {
-            File.WriteAllText(controlPath, autoCapture.Checked ? $"v1 {(int)captureInterval.Value} {now + 5}\n" : "off\n");
-            lastLease = now;
-            controlError = null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        { controlError = "Could not configure auto-capture"; }
+        captureController.Update(
+            autoCapture.Checked, (int)captureInterval.Value, force);
     }
     void RefreshData()
     {
@@ -159,11 +145,11 @@ internal sealed class MonitorForm : Form
             {
                 var active = fresh && reader.Error is null && s?.Mode == "automatic";
 
-                state.Text = controlError ?? (active
+                state.Text = captureController.Error ?? (active
                     ? "AUTO-CAPTURE · active"
                     : "AUTO-CAPTURE · " + (reader.Error ?? "waiting for game data"));
 
-                state.ForeColor = controlError is null && active
+                state.ForeColor = captureController.Error is null && active
                     ? Color.DarkGreen
                     : Color.DarkOrange;
             }
@@ -216,11 +202,7 @@ internal sealed class MonitorForm : Form
         if (disposing)
         {
             timer.Dispose();
-            if (autoCapture.Checked && controlPath is not null)
-            {
-                try { File.WriteAllText(controlPath, "off\n"); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            }
+            captureController.Stop(autoCapture.Checked);
         }
         base.Dispose(disposing);
     }

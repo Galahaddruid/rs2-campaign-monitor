@@ -6,10 +6,12 @@ internal sealed class MonitorApplication : ApplicationContext
 {
     public MonitorApplication()
     {
-        var config = Configuration.Load(Configuration.FilePath, out var loadError);
-        if (Configuration.Validate(config.GameDirectory, out var root, out var error) && loadError is null)
-            ShowMonitor(root);
-        else ShowSetup(config.GameDirectory, loadError ?? error);
+        var startup = StartupConfiguration.Resolve(Configuration.FilePath);
+
+        if (startup.OpenMonitor)
+            ShowMonitor(startup.GameDirectory!);
+        else
+            ShowSetup(startup.GameDirectory, startup.Message);
     }
     void Replace(Form next)
     {

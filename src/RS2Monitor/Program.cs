@@ -13,23 +13,25 @@ internal static class Program
     static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        if (args.Contains("--self-test")) return SelfTest.Run();
-        if (args.Length == 0)
+        var options = StartupOptions.Parse(args);
+
+        if (options.Mode == StartupMode.SelfTest)
+            return SelfTest.Run();
+
+        if (options.Mode == StartupMode.Setup)
         {
             Application.Run(new MonitorApplication());
             return 0;
         }
-        var useLog = !args.Contains("--file");
-        var index = Array.IndexOf(args, useLog ? "--log" : "--file");
-        if (index >= 0 && index + 1 == args.Length)
+
+        if (options.Mode == StartupMode.Error)
         {
-            MessageBox.Show("Provide a path after --file or --log.");
+            MessageBox.Show(options.Error!);
             return 1;
         }
-        if (index < 0 && !args.Contains("--demo"))
-        { MessageBox.Show("Use no arguments for normal setup, or --demo, --log <path>, --file <path>."); return 1; }
-        var path = index >= 0 ? Path.GetFullPath(args[index + 1]) : Path.Combine(Path.GetTempPath(), "rs2-demo.json");
-        Application.Run(new MonitorForm(path, args.Contains("--demo"), useLog));
+
+        Application.Run(new MonitorForm(
+            options.SourcePath!, options.Demo, options.UseLog));
         return 0;
     }
 }

@@ -65,6 +65,25 @@ Keep shared modules focused on their documented responsibilities. Avoid moving u
 
 Changes to coding conventions should be justified and committed separately from functional changes.
 
+### C# application source layout
+
+The application remains a single Windows Forms project under `src/RS2Monitor/`. Source files are grouped by responsibility:
+
+| Path | Responsibility |
+| --- | --- |
+| `Program.cs` | Application entry point and launch modes |
+| `Models/` | Capture snapshots and quest-event models |
+| `Telemetry/` | Capture input, log headers and parsing |
+| `Configuration/` | Local configuration and validation |
+| `Data/` | Quest-event metadata catalog |
+| `Diagnostics/` | Build identification |
+| `UI/WinForms/` | Application lifecycle, monitor and setup forms |
+| `Tests/` | Built-in self-tests and configuration tests |
+
+The project file and runtime JSON data remain in the application directory. This layout organizes existing responsibilities without introducing additional projects, changing namespaces or establishing new dependency boundaries.
+
+Keep presentation-specific code under `UI/WinForms/`. Further separation of application logic from the presentation layer should be implemented and validated as a distinct change.
+
 ## Encoding and line endings
 
 Use UTF-8 without a byte order mark (BOM) for text files unless a specific file format or tool requires otherwise.

@@ -12,9 +12,12 @@ The tools have been validated through isolated normal-operation and error-handli
 
 See the [UE4SS development tools](../tools/ue4ss/README.md) and [repository maintenance tools](../tools/repository/README.md) documentation.
 
+The C# application source has been reorganized into responsibility-based directories while retaining the existing single-project structure. Source reconstruction checks, a .NET 11 release publish, built-in self-tests and byte-identical monitor and setup previews confirmed the tested behavior. The published file layout was preserved.
+
+No live in-game regression test was performed specifically for this C# source reorganization.
+
 Upcoming development priorities include:
 
-- Reorganize the application source code while preserving existing behavior.
 - Improve regression coverage and address identified reliability issues.
 - Separate application logic from presentation-specific implementation.
 - Improve build, packaging and release validation.

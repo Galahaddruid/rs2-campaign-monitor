@@ -28,6 +28,17 @@ internal static class SelfTest
             Check(!reader.IsFresh(now + 4));
             File.WriteAllText(path, JsonSerializer.Serialize(new Snapshot(2, 0, now + 1, "unavailable", null, null, null, null, null)));
             reader.Poll(); Check(reader.Last?.PeriodBattles is null && reader.Error is null);
+            var demoSource = new DemoSnapshotSource();
+            for (var i = 1; i <= 8; i++)
+            {
+                var battles = i < 4 ? 0 : i < 8 ? 1 : 2;
+                Check(demoSource.Next(now + i) ==
+                    new Snapshot(2, i, now + i, "ok",
+                        battles, 41 + battles, 7, 6, 7));
+            }
+            Check(new DemoSnapshotSource().Next(now) ==
+                new Snapshot(2, 1, now, "ok", 0, 41, 7, 6, 7));
+
             var valid = new Snapshot(2, 1, now, "ok", 0, 41, 6, 5, 6);
             foreach (var jp in new long[] { 7, 8, 14, 15 })
             foreach (var battles in new long[] { 0, 8, 9, 14, 15, 16, 24, 25, 30, 31 })

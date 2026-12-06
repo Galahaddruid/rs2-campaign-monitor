@@ -28,7 +28,7 @@ internal sealed class MonitorForm : Form
     readonly Reader reader;
     readonly QuestEventCatalog questEvents = QuestEventCatalog.Load();
     readonly bool demo;
-    long ticks;
+    readonly DemoSnapshotSource demoSnapshots = new();
     public MonitorForm(string path, bool demo, bool logSource = false, string? gameDirectory = null, Action? configure = null)
     {
         this.demo = demo;
@@ -122,7 +122,7 @@ internal sealed class MonitorForm : Form
         Snapshot? s;
         if (demo)
         {
-            s = new Snapshot(2, ++ticks, now, "ok", ticks / 4, 41 + ticks / 4, 7, 6, 7);
+            s = demoSnapshots.Next(now);
             state.Text = "DEMO · simulated values";
             state.ForeColor = Color.DarkOrange;
         }

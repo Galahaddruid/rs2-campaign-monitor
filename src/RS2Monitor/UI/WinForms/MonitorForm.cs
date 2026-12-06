@@ -139,46 +139,23 @@ internal sealed class MonitorForm : Form
             captureHelp.Text = autoCapture.Checked ? $"Requested interval: {captureInterval.Value} ms · F6 remains available" :
                 "Press F6 in-game to capture manually";
         }
-        static string N(long? n) => n?.ToString() ?? "—";
-        battleCounter.Text = $"Period battles:  {N(s?.PeriodBattles)}";
-        values.Text = $"Jump Points:  {N(s?.CurrentJumpPoint)}";
-        battleModulo.Text = $"Battles % 16:  {N(s?.BattleMod16)}";
-        battleCounter.ForeColor = battleModulo.ForeColor = s?.HighlightBattleCounter == true ? Color.Red : Color.Black;
-        nextMultiple.Text = $"Until next multiple of 16:  {N(s?.BattlesToNextMultiple16)}";
-        sampleTime.Text = s is null ? "Waiting for valid data" :
-            s.TimestampUtcMilliseconds is long ms
-                ? $"Captured at: {DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime():dd/MM HH:mm:ss.ff}"
-                : $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(s.TimestampUtc).ToLocalTime():dd/MM HH:mm:ss}";
-        actualInterval.Text = s?.CaptureIntervalMs is long measuredMs
-            ? $"Measured interval: {measuredMs} ms"
-            : "Measured interval: —";
-        var q = s?.Quest;
-        var questEvent = questEvents.Lookup(q);
-        var heading = q?.Status switch
-        {
-            "captured" => "TRACKED QUEST",
-            "no-tracked-quest" or "target-unresolved" => "TRACKED QUEST · target not identified",
-            "subsystem-unavailable" => "TRACKED QUEST · quest system unavailable",
-            _ => "TRACKED QUEST · waiting for capture"
-        };
-        questHeading.Text = heading;
-        questTitle.Text = q?.DisplayTitle ?? "unavailable";
-        technicalValues.Text = $"Quest ID: {q?.Id ?? "—"}" +
-            $"\nCurrent step: {q?.StepId ?? "—"} · index: {q?.StepIndex?.ToString() ?? "—"}" +
+        var display = MonitorDisplayData.Create(s, questEvents);
+        battleCounter.Text = display.PeriodBattles;
+        values.Text = display.JumpPoints;
+        battleModulo.Text = display.BattleModulo;
+        battleCounter.ForeColor = battleModulo.ForeColor = display.HighlightBattleCounter
+            ? Color.Red : Color.Black;
+        nextMultiple.Text = display.NextMultiple;
+        sampleTime.Text = display.SampleTime;
+        actualInterval.Text = display.ActualInterval;
+        questHeading.Text = display.QuestHeading;
+        questTitle.Text = display.QuestTitle;
+        technicalValues.Text = display.QuestDetails +
             $"\nMonitor version: {BuildIdentity.Version}" +
             $"\nGit revision: {BuildIdentity.GitRevision}" +
             $"\nUE4SS version: {(demo ? "n/a" : dataSource.Ue4ssVersion)}" +
             $"\nLog timezone: {(demo ? "n/a" : dataSource.LogTimeZone)}";
-        questValues.Text = $"Quest JP total: {FormatQuestTotal(questEvent)}" +
-            $"\nForces generation change: {questEvent?.GenerationEffect ?? "unknown"}" +
-            $"\nFailure on generation change: {questEvent?.GenerationFailureNote ?? "not verified"}";
-    }
-    static string FormatQuestTotal(QuestEventSummary? summary)
-    {
-        if (summary is null) return "unknown";
-        return string.IsNullOrWhiteSpace(summary.TotalNote)
-            ? summary.TotalPoints.ToString()
-            : $"{summary.TotalPoints} ({summary.TotalNote})";
+        questValues.Text = display.QuestValues;
     }
     protected override void Dispose(bool disposing)
     {

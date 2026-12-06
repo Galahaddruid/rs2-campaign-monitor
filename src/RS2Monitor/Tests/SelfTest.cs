@@ -327,6 +327,12 @@ internal static class SelfTest
                 "AUTO-CAPTURE · Waiting for a complete capture" &&
                 stateLabel.ForeColor == Color.DarkOrange);
             Check(sampleLabel.Text == "Waiting for valid data");
+            Check(layout.Controls.OfType<Label>().Any(label =>
+                label.Text == "Period battles:  —"));
+            Check(layout.Controls.OfType<Label>().Any(label =>
+                label.Text == "Jump Points:  —"));
+            Check(layout.Controls.OfType<Label>().Any(label =>
+                label.Text == "TRACKED QUEST · waiting for capture"));
 
             File.WriteAllText(path, questLog);
             interval.Value = 5000;
@@ -339,6 +345,52 @@ internal static class SelfTest
             auto.Checked = false;
             Check(File.ReadAllText(controlFile).Trim() == "off");
             interval.Value = 500;
+
+            var displayLabels = layout.Controls.OfType<Label>().ToArray();
+            var periodLabel = displayLabels.Single(label =>
+                label.Text.StartsWith("Period battles:"));
+            var moduloLabel = displayLabels.Single(label =>
+                label.Text.StartsWith("Battles % 16:"));
+            var jumpLabel = displayLabels.Single(label =>
+                label.Text.StartsWith("Jump Points:"));
+            var questSummaryLabel = displayLabels.Single(label =>
+                label.Text.StartsWith("Quest JP total:"));
+
+            Check(periodLabel.Text == "Period battles:  9");
+            Check(moduloLabel.Text == "Battles % 16:  9");
+            Check(jumpLabel.Text == "Jump Points:  7");
+            Check(periodLabel.ForeColor == Color.Black &&
+                moduloLabel.ForeColor == Color.Black);
+            Check(displayLabels.Any(label =>
+                label.Text == "Until next multiple of 16:  7"));
+            Check(displayLabels.Any(label =>
+                label.Text == "TRACKED QUEST"));
+            Check(displayLabels.Any(label =>
+                label.Text == "TEXT_TEST (internal name; translation unavailable)"));
+            Check(questSummaryLabel.Text ==
+                "Quest JP total: unknown\nForces generation change: unknown\nFailure on generation change: not verified");
+
+            var knownQuestLog = translatedLog
+                .Replace("QuestId = TEST_QUEST", "QuestId = Mq0300")
+                .Replace("QuestStepId = Report", "QuestStepId = ReportToTiffarlResident")
+                .Replace("QuestStepIndex = 3", "QuestStepIndex = 6")
+                .Replace("CurrentJumpPoint = 7", "CurrentJumpPoint = 9");
+
+            File.WriteAllText(path, knownQuestLog);
+            interval.Value = 1000;
+
+            Check(jumpLabel.Text == "Jump Points:  9");
+            Check(periodLabel.ForeColor == Color.Red &&
+                moduloLabel.ForeColor == Color.Red);
+            Check(displayLabels.Any(label =>
+                label.Text == "Test English Title"));
+            Check(questSummaryLabel.Text ==
+                "Quest JP total: 4\nForces generation change: not forced; check allowed\nFailure on generation change: not verified");
+
+            // Restore the original preview fixture.
+            File.WriteAllText(path, questLog);
+            interval.Value = 500;
+
             var toggle = layout.Controls.OfType<Button>().Single();
             var details = layout.Controls.OfType<FlowLayoutPanel>().Last();
             Check(!details.Visible);

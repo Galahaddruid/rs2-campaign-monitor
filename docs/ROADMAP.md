@@ -2,7 +2,25 @@
 
 **English** | [日本語](ROADMAP_ja.md)
 
-The 1.0 release is a read-only monitor. The following items are planned investigations, not implemented features or promised release dates.
+RS2 Campaign Monitor remains a read-only monitor. This roadmap describes development priorities and planned investigations, not promised features or release dates.
+
+## Development infrastructure
+
+The source tree includes development tools for UE4SS version switching, environment verification, Mod synchronization and repository line ending normalization.
+
+The tools have been validated through isolated normal-operation and error-handling tests, together with live compatibility checks using UE4SS 3.0.1 and 4.0.0.
+
+See the [UE4SS development tools](../tools/ue4ss/README.md) and [repository maintenance tools](../tools/repository/README.md) documentation.
+
+Upcoming development priorities include:
+
+- Reorganize the application source code while preserving existing behavior.
+- Improve regression coverage and address identified reliability issues.
+- Separate application logic from presentation-specific implementation.
+- Improve build, packaging and release validation.
+- Evaluate modern Windows UI frameworks through a proof of concept before committing to a UI migration.
+
+These infrastructure changes are intended to improve maintainability and provide a stable foundation for future game-data investigations and user-facing features.
 
 ## Next: generation and event-relative counters
 

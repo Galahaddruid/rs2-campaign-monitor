@@ -25,7 +25,7 @@ internal sealed class MonitorForm : Form
     readonly CaptureController captureController;
     readonly Label questValues = new() { AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(0, 6, 0, 16) };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 500 };
-    readonly Reader reader;
+    readonly MonitorDataSource dataSource;
     readonly QuestEventCatalog questEvents = QuestEventCatalog.Load();
     readonly bool demo;
     readonly DemoSnapshotSource demoSnapshots = new();
@@ -34,7 +34,7 @@ internal sealed class MonitorForm : Form
         this.demo = demo;
         captureController = new CaptureController(
             path, demo, logSource, gameDirectory);
-        reader = new Reader(path, logSource);
+        dataSource = new MonitorDataSource(path, logSource);
         Text = $"RS2 · Campaign Monitor · Lilychic {BuildIdentity.Version}";
         ClientSize = new Size(700, 680);
         MinimumSize = new Size(660, 620);
@@ -128,31 +128,14 @@ internal sealed class MonitorForm : Form
         }
         else
         {
-            reader.Poll();
-            s = reader.Last;
-            var fresh = reader.IsFresh(now, Math.Max(3, (double)captureInterval.Value / 1000 + 2));
-            var manual = s?.Mode == "manual";
-            state.Text = manual ? "MANUAL CAPTURE · press F6 in-game to update" : !fresh ? "NO CURRENT DATA · " + (reader.Error ?? "capture stopped") :
-                reader.Error ?? s?.Status switch
-                {
-                    "ok" => "LIVE",
-                    "unavailable" => "Connected · waiting for game state",
-                    _ => "Connected · Lua reader error"
-                };
-            state.ForeColor = !manual && fresh && reader.Error is null && s?.Status == "ok" ? Color.DarkGreen : Color.DarkOrange;
-            if ((!manual && !fresh) || s?.Status != "ok") s = null;
-            if (autoCapture.Checked)
-            {
-                var active = fresh && reader.Error is null && s?.Mode == "automatic";
-
-                state.Text = captureController.Error ?? (active
-                    ? "AUTO-CAPTURE · active"
-                    : "AUTO-CAPTURE · " + (reader.Error ?? "waiting for game data"));
-
-                state.ForeColor = captureController.Error is null && active
-                    ? Color.DarkGreen
-                    : Color.DarkOrange;
-            }
+            var result = dataSource.Poll(
+                now, captureInterval.Value, autoCapture.Checked,
+                captureController.Error);
+            s = result.Snapshot;
+            state.Text = result.StatusText;
+            state.ForeColor = result.IsHealthy
+                ? Color.DarkGreen
+                : Color.DarkOrange;
             captureHelp.Text = autoCapture.Checked ? $"Requested interval: {captureInterval.Value} ms · F6 remains available" :
                 "Press F6 in-game to capture manually";
         }
@@ -184,8 +167,8 @@ internal sealed class MonitorForm : Form
             $"\nCurrent step: {q?.StepId ?? "—"} · index: {q?.StepIndex?.ToString() ?? "—"}" +
             $"\nMonitor version: {BuildIdentity.Version}" +
             $"\nGit revision: {BuildIdentity.GitRevision}" +
-            $"\nUE4SS version: {(demo ? "n/a" : reader.Ue4ssVersion)}" +
-            $"\nLog timezone: {(demo ? "n/a" : reader.LogTimeZone)}";
+            $"\nUE4SS version: {(demo ? "n/a" : dataSource.Ue4ssVersion)}" +
+            $"\nLog timezone: {(demo ? "n/a" : dataSource.LogTimeZone)}";
         questValues.Text = $"Quest JP total: {FormatQuestTotal(questEvent)}" +
             $"\nForces generation change: {questEvent?.GenerationEffect ?? "unknown"}" +
             $"\nFailure on generation change: {questEvent?.GenerationFailureNote ?? "not verified"}";

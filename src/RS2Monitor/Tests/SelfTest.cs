@@ -274,6 +274,11 @@ internal static class SelfTest
             var actualIntervalLabel = layout.Controls.OfType<Label>()
                 .Single(label => label.Text.StartsWith("Measured interval: "));
 
+            var stateLabel = layout.Controls.OfType<Label>()
+                .Single(label => label.Text ==
+                    "MANUAL CAPTURE · press F6 in-game to update");
+            Check(stateLabel.ForeColor == Color.DarkOrange);
+
             Check(actualIntervalLabel.Text == "Measured interval: —");
 
             Check(sampleLabel.Text ==
@@ -307,11 +312,30 @@ internal static class SelfTest
                 modernHeaderText.Replace("Asia/Tokyo", "UTC") + freshMeasuredLog);
             interval.Value = 100;
             Check(actualIntervalLabel.Text == "Measured interval: 103 ms");
+            Check(stateLabel.Text == "AUTO-CAPTURE · active" &&
+                stateLabel.ForeColor == Color.DarkGreen);
+
+            File.WriteAllText(path, modernHeaderText + modernAutoLog);
+            interval.Value = 2000;
+            Check(stateLabel.Text == "AUTO-CAPTURE · waiting for game data" &&
+                stateLabel.ForeColor == Color.DarkOrange);
+            Check(sampleLabel.Text == "Waiting for valid data");
+
+            File.WriteAllText(path, modernHeaderText + partialModernLog);
+            interval.Value = 3000;
+            Check(stateLabel.Text ==
+                "AUTO-CAPTURE · Waiting for a complete capture" &&
+                stateLabel.ForeColor == Color.DarkOrange);
+            Check(sampleLabel.Text == "Waiting for valid data");
 
             File.WriteAllText(path, questLog);
             interval.Value = 5000;
             Check(File.ReadAllText(controlFile).StartsWith("v1 5000 "));
             Check(actualIntervalLabel.Text == "Measured interval: —");
+            Check(stateLabel.Text == "AUTO-CAPTURE · waiting for game data" &&
+                stateLabel.ForeColor == Color.DarkOrange);
+            Check(sampleLabel.Text ==
+                $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(legacyTimestamp).ToLocalTime():dd/MM HH:mm:ss}");
             auto.Checked = false;
             Check(File.ReadAllText(controlFile).Trim() == "off");
             interval.Value = 500;

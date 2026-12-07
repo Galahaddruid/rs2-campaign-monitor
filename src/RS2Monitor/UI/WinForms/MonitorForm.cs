@@ -22,24 +22,19 @@ internal sealed class MonitorForm : Form
     readonly CheckBox autoCapture = new() { Text = "Auto-capture", AutoSize = true };
     readonly NumericUpDown captureInterval = new() { Minimum = 100, Maximum = 60000, Increment = 100, Value = 500, Width = 100 };
     readonly Label captureHelp = new() { AutoSize = true };
-    readonly string? controlPath;
-    string? controlError;
-    long lastLease;
+    readonly CaptureController captureController;
     readonly Label questValues = new() { AutoSize = true, MaximumSize = new Size(620, 0), Margin = new Padding(0, 6, 0, 16) };
     readonly System.Windows.Forms.Timer timer = new() { Interval = 500 };
-    readonly Reader reader;
+    readonly MonitorDataSource dataSource;
     readonly QuestEventCatalog questEvents = QuestEventCatalog.Load();
     readonly bool demo;
-    long ticks;
+    readonly DemoSnapshotSource demoSnapshots = new();
     public MonitorForm(string path, bool demo, bool logSource = false, string? gameDirectory = null, Action? configure = null)
     {
         this.demo = demo;
-        controlPath = !demo && logSource
-            ? Path.Combine(
-                Configuration.CaptureControlDirectory(path, gameDirectory),
-                "RS2-auto-capture.txt")
-            : null;
-        reader = new Reader(path, logSource);
+        captureController = new CaptureController(
+            path, demo, logSource, gameDirectory);
+        dataSource = new MonitorDataSource(path, logSource);
         Text = $"RS2 · Campaign Monitor · Lilychic {BuildIdentity.Version}";
         ClientSize = new Size(700, 680);
         MinimumSize = new Size(660, 620);
@@ -54,7 +49,7 @@ internal sealed class MonitorForm : Form
         captureControls.Controls.Add(autoCapture);
         captureControls.Controls.Add(captureInterval);
         captureControls.Controls.Add(new Label { Text = "ms", AutoSize = true, Margin = new Padding(4, 5, 0, 0) });
-        autoCapture.Enabled = captureInterval.Enabled = controlPath is not null;
+        autoCapture.Enabled = captureInterval.Enabled = captureController.IsAvailable;
         if (gameDirectory is not null && !File.Exists(Path.Combine(Configuration.Ue4ssRoot(gameDirectory), "Mods", "RS2ConsoleProbe", "scripts", "main.lua")))
         {
             autoCapture.Enabled = captureInterval.Enabled = false;
@@ -117,17 +112,8 @@ internal sealed class MonitorForm : Form
     }
     void UpdateCaptureControl(bool force = false)
     {
-        if (controlPath is null) return;
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (!force && (!autoCapture.Checked || now == lastLease)) return;
-        try
-        {
-            File.WriteAllText(controlPath, autoCapture.Checked ? $"v1 {(int)captureInterval.Value} {now + 5}\n" : "off\n");
-            lastLease = now;
-            controlError = null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        { controlError = "Could not configure auto-capture"; }
+        captureController.Update(
+            autoCapture.Checked, (int)captureInterval.Value, force);
     }
     void RefreshData()
     {
@@ -136,91 +122,47 @@ internal sealed class MonitorForm : Form
         Snapshot? s;
         if (demo)
         {
-            s = new Snapshot(2, ++ticks, now, "ok", ticks / 4, 41 + ticks / 4, 7, 6, 7);
+            s = demoSnapshots.Next(now);
             state.Text = "DEMO · simulated values";
             state.ForeColor = Color.DarkOrange;
         }
         else
         {
-            reader.Poll();
-            s = reader.Last;
-            var fresh = reader.IsFresh(now, Math.Max(3, (double)captureInterval.Value / 1000 + 2));
-            var manual = s?.Mode == "manual";
-            state.Text = manual ? "MANUAL CAPTURE · press F6 in-game to update" : !fresh ? "NO CURRENT DATA · " + (reader.Error ?? "capture stopped") :
-                reader.Error ?? s?.Status switch
-                {
-                    "ok" => "LIVE",
-                    "unavailable" => "Connected · waiting for game state",
-                    _ => "Connected · Lua reader error"
-                };
-            state.ForeColor = !manual && fresh && reader.Error is null && s?.Status == "ok" ? Color.DarkGreen : Color.DarkOrange;
-            if ((!manual && !fresh) || s?.Status != "ok") s = null;
-            if (autoCapture.Checked)
-            {
-                var active = fresh && reader.Error is null && s?.Mode == "automatic";
-
-                state.Text = controlError ?? (active
-                    ? "AUTO-CAPTURE · active"
-                    : "AUTO-CAPTURE · " + (reader.Error ?? "waiting for game data"));
-
-                state.ForeColor = controlError is null && active
-                    ? Color.DarkGreen
-                    : Color.DarkOrange;
-            }
+            var result = dataSource.Poll(
+                now, captureInterval.Value, autoCapture.Checked,
+                captureController.Error);
+            s = result.Snapshot;
+            state.Text = result.StatusText;
+            state.ForeColor = result.IsHealthy
+                ? Color.DarkGreen
+                : Color.DarkOrange;
             captureHelp.Text = autoCapture.Checked ? $"Requested interval: {captureInterval.Value} ms · F6 remains available" :
                 "Press F6 in-game to capture manually";
         }
-        static string N(long? n) => n?.ToString() ?? "—";
-        battleCounter.Text = $"Period battles:  {N(s?.PeriodBattles)}";
-        values.Text = $"Jump Points:  {N(s?.CurrentJumpPoint)}";
-        battleModulo.Text = $"Battles % 16:  {N(s?.BattleMod16)}";
-        battleCounter.ForeColor = battleModulo.ForeColor = s?.HighlightBattleCounter == true ? Color.Red : Color.Black;
-        nextMultiple.Text = $"Until next multiple of 16:  {N(s?.BattlesToNextMultiple16)}";
-        sampleTime.Text = s is null ? "Waiting for valid data" :
-            s.TimestampUtcMilliseconds is long ms
-                ? $"Captured at: {DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime():dd/MM HH:mm:ss.ff}"
-                : $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(s.TimestampUtc).ToLocalTime():dd/MM HH:mm:ss}";
-        actualInterval.Text = s?.CaptureIntervalMs is long measuredMs
-            ? $"Measured interval: {measuredMs} ms"
-            : "Measured interval: —";
-        var q = s?.Quest;
-        var questEvent = questEvents.Lookup(q);
-        var heading = q?.Status switch
-        {
-            "captured" => "TRACKED QUEST",
-            "no-tracked-quest" or "target-unresolved" => "TRACKED QUEST · target not identified",
-            "subsystem-unavailable" => "TRACKED QUEST · quest system unavailable",
-            _ => "TRACKED QUEST · waiting for capture"
-        };
-        questHeading.Text = heading;
-        questTitle.Text = q?.DisplayTitle ?? "unavailable";
-        technicalValues.Text = $"Quest ID: {q?.Id ?? "—"}" +
-            $"\nCurrent step: {q?.StepId ?? "—"} · index: {q?.StepIndex?.ToString() ?? "—"}" +
+        var display = MonitorDisplayData.Create(s, questEvents);
+        battleCounter.Text = display.PeriodBattles;
+        values.Text = display.JumpPoints;
+        battleModulo.Text = display.BattleModulo;
+        battleCounter.ForeColor = battleModulo.ForeColor = display.HighlightBattleCounter
+            ? Color.Red : Color.Black;
+        nextMultiple.Text = display.NextMultiple;
+        sampleTime.Text = display.SampleTime;
+        actualInterval.Text = display.ActualInterval;
+        questHeading.Text = display.QuestHeading;
+        questTitle.Text = display.QuestTitle;
+        technicalValues.Text = display.QuestDetails +
             $"\nMonitor version: {BuildIdentity.Version}" +
             $"\nGit revision: {BuildIdentity.GitRevision}" +
-            $"\nUE4SS version: {(demo ? "n/a" : reader.Ue4ssVersion)}" +
-            $"\nLog timezone: {(demo ? "n/a" : reader.LogTimeZone)}";
-        questValues.Text = $"Quest JP total: {FormatQuestTotal(questEvent)}" +
-            $"\nForces generation change: {questEvent?.GenerationEffect ?? "unknown"}" +
-            $"\nFailure on generation change: {questEvent?.GenerationFailureNote ?? "not verified"}";
-    }
-    static string FormatQuestTotal(QuestEventSummary? summary)
-    {
-        if (summary is null) return "unknown";
-        return string.IsNullOrWhiteSpace(summary.TotalNote)
-            ? summary.TotalPoints.ToString()
-            : $"{summary.TotalPoints} ({summary.TotalNote})";
+            $"\nUE4SS version: {(demo ? "n/a" : dataSource.Ue4ssVersion)}" +
+            $"\nLog timezone: {(demo ? "n/a" : dataSource.LogTimeZone)}";
+        questValues.Text = display.QuestValues;
     }
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
             timer.Dispose();
-            if (autoCapture.Checked && controlPath is not null)
-            {
-                try { File.WriteAllText(controlPath, "off\n"); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            }
+            captureController.Stop(autoCapture.Checked);
         }
         base.Dispose(disposing);
     }

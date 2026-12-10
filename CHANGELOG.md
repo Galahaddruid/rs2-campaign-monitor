@@ -2,6 +2,29 @@
 
 **English** | [日本語](CHANGELOG_ja.md)
 
+## 2.0.0 (Unreleased)
+
+### Implemented on the development branch
+
+- Set the supported OS to Windows 11 25H2 x64 (build 26200) and later. Earlier versions are untested and outside support. The technical minimum OS remains undetermined.
+- The source build and launch scripts support stable PowerShell 7.6 LTS and later. Other versions receive a warning and execution continues. The source launcher prefers `pwsh.exe` and falls back to Windows PowerShell only if `pwsh.exe` is absent.
+- Migrated Setup and Monitor to a single WinUI 3 project. The light Concept UI groups battle counters and the tracked quest into cards and keeps technical details in a foldout.
+- Added whole-window transparency from 0% to 70% in 5% steps, independent of always-on-top. Each entry to Monitor starts opaque.
+- Publish produces a self-contained .NET 11 and Windows App SDK folder for `win-x64`. The source build tests the staged application before switching `dist`, preserves the bytes of an existing `config.json` and retains the previous distribution.
+
+### Provisional development verification
+
+- Product Publish and SelfTest passed. The Concept UI and window transparency changes each passed SelfTest. The desktop GUI smoke test also passed.
+- The initial build was checked in two stages. All 11 distribution checks passed in an isolated environment. The tested source-build environment used Windows PowerShell 5.1 and .NET SDK 11.0.100.
+
+### Development validation
+
+In an isolated development test with PowerShell 7.6.11 and .NET SDK 11.0.100, product Publish and SelfTest passed, with configuration preservation and previous-distribution backup confirmed. Additional warning and recovery-gate checks passed, as did launcher shell-selection and exit-code checks using a stub Run.ps1.
+
+### Pending acceptance
+
+A clean build from the final committed revision, independent acceptance, a run without preinstalled SDK or runtimes, normal GUI acceptance of the final candidate, final in-game acceptance and official release ZIP verification remain open. The planned ZIP contains the prebuilt self-contained product and user documents and assets. Its exact contents remain open. The migration awaits acceptance, merge and release.
+
 ## 1.1.1
 
 ### Changed

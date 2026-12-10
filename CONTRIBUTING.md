@@ -67,22 +67,22 @@ Changes to coding conventions should be justified and committed separately from 
 
 ### C# application source layout
 
-The application remains a single Windows Forms project under `src/RS2Monitor/`. Source files are grouped by responsibility:
+The WinUI 3 application builds from one project, `src/RS2Monitor/RS2Monitor.csproj`. Its directories group related code within the same assembly.
 
 | Path | Responsibility |
 | --- | --- |
-| `Program.cs` | Application entry point and launch modes |
+| `Program.cs` | STA entry point, command-line parsing and WinUI dispatcher initialization |
+| `App.xaml`, `App.xaml.cs` | Application resources, launch of the main window or UI-thread SelfTest, and exit status |
+| `Application/` | Startup decisions, capture control, monitor data sources and display values |
 | `Models/` | Capture snapshots and quest-event models |
 | `Telemetry/` | Capture input, log headers and parsing |
 | `Configuration/` | Local configuration and validation |
 | `Data/` | Quest-event metadata catalog |
 | `Diagnostics/` | Build identification |
-| `UI/WinForms/` | Application lifecycle, monitor and setup forms |
-| `Tests/` | Built-in self-tests and configuration tests |
+| `UI/WinUI/` | Main window, Setup and Monitor views, refresh timer, always-on-top and window transparency |
+| `Tests/` | Built-in SelfTest, including configuration, telemetry and WinUI view and lifecycle checks |
 
-The project file and runtime JSON data remain in the application directory. This layout organizes existing responsibilities without introducing additional projects, changing namespaces or establishing new dependency boundaries.
-
-Keep presentation-specific code under `UI/WinForms/`. Further separation of application logic from the presentation layer should be implemented and validated as a distinct change.
+Keep the project file and runtime JSON data in the application directory. Put view-specific code in `UI/WinUI/` and reuse the application logic from both views and tests. Any future split into separate projects requires its own implementation and validation.
 
 ## Encoding and line endings
 
@@ -92,7 +92,7 @@ Follow the repository's `.gitattributes` settings.
 
 | File type | Working-tree line endings |
 | --- | --- |
-| `.cs` | LF |
+| `.cs`, `.csproj`, `.xaml` | LF |
 | `.lua` | LF |
 | `.md` | LF |
 | `.json` | LF |
@@ -215,13 +215,15 @@ Keep original license texts and copyright notices intact.
 
 Run the relevant automated tests before merging functional changes.
 
-The standard build script is:
+`scripts/Build.ps1` and `scripts/Run.ps1` officially support stable PowerShell 7.6 LTS and later. On Windows PowerShell 5.1, versions below 7.6, or prerelease versions, the scripts warn and continue. Compatibility with these shells is not guaranteed.
+
+Run the product build from the repository root.
 
 ```powershell
-.\scripts\Build.ps1
+pwsh -NoProfile -File .\scripts\Build.ps1
 ```
 
-This script builds the self-contained Windows application and runs its self-tests.
+The script publishes the self-contained application to a staging directory and runs its `--self-test` there before switching `dist`. SelfTest runs on the WinUI thread and exercises real Setup and Monitor views with temporary test data.
 
 Changes involving game behavior, UE4SS integration, Lua execution or performance may require additional in-game validation.
 

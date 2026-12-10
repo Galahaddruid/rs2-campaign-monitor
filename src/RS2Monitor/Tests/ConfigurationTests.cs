@@ -1,8 +1,13 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+
 namespace RS2Monitor;
 
 internal static class ConfigurationTests
 {
-    public static void Run(string temp)
+    public static async Task RunAsync(string temp, MainWindow window)
     {
         static void Check(bool condition) { if (!condition) throw new Exception("Configuration test failed"); }
         var configPath = Path.Combine(temp, "config.json");
@@ -54,61 +59,88 @@ internal static class ConfigurationTests
 
         File.Delete(executable);
         Check(!Configuration.Validate(Configuration.Load(configPath, out _).GameDirectory, out _, out _));
-        using var setup = new SetupForm("", "Select game folder.", _ => throw new Exception("Invalid folder accepted"));
-        setup.Show();
-        Application.DoEvents();
-        var panel = (FlowLayoutPanel)setup.Controls[0];
-        Check(!panel.Controls.OfType<CheckBox>().Single().Enabled);
-        panel.Controls.OfType<Button>().Last().PerformClick();
+        var normalStartup = StartupOptions.Parse([]);
+        window.Open(normalStartup);
+        window.Activate();
+        var setup = (SetupView)window.Content;
+        Check(!SelfTest.Control<ToggleSwitch>(setup, "AutoCapture").IsEnabled);
+        var folder = SelfTest.Control<TextBox>(setup, "FolderBox");
+        Check(folder.Text == normalized);
+        folder.Text = "";
+        var save = SelfTest.Control<Button>(setup, "SaveButton");
+        await SelfTest.InvokeAsync(save);
+        Check(window.Content == setup && SelfTest.Control<TextBlock>(setup, "StatusText").Text ==
+            "Select the game's installation folder (the folder containing Game).");
         var preview = Environment.GetEnvironmentVariable("RS2_SETUP_PREVIEW");
-        if (!string.IsNullOrEmpty(preview))
-        {
-            using var bitmap = new Bitmap(setup.Width, setup.Height);
-            setup.DrawToBitmap(bitmap, new Rectangle(Point.Empty, setup.Size));
-            bitmap.Save(preview);
-        }
-        setup.Close();
+        if (!string.IsNullOrEmpty(preview)) await SelfTest.RenderPreviewAsync(setup, preview);
 
-        // Run additional setup interactions after the baseline preview.
+        // Save through the real setup view using the isolated fixture.
         File.WriteAllText(executable, "fixture");
+        File.Delete(configPath);
+        folder.Text = " " + normalized + " ";
+        await SelfTest.InvokeAsync(save);
+        var monitor = (MonitorView)window.Content;
+        Check(SelfTest.Control<TextBox>(monitor, "GameDirectoryBox").Text == normalized);
+        Check(Configuration.Load(configPath, out error).GameDirectory == normalized && error is null);
+        Check(!SelfTest.Control<ToggleSwitch>(monitor, "AutoCapture").IsEnabled);
+        Check(!SelfTest.Control<NumberBox>(monitor, "CaptureInterval").IsEnabled);
+        Check(SelfTest.Control<TextBlock>(monitor, "WarningText").Visibility == Visibility.Visible);
+        var initialSlider = SelfTest.Control<Slider>(monitor, "TransparencySlider");
+        await SelfTest.WaitForLoadedAsync(initialSlider);
+        initialSlider.Value = 70;
+        Check(window.Transparency.ReadAlpha() == 77);
+        await SelfTest.InvokeAsync(SelfTest.Control<Button>(monitor, "ChangeButton"));
+        Check(!monitor.IsMonitoring);
+        setup = (SetupView)window.Content;
+        Check(window.Transparency.ReadAlpha() == 255);
+        Check(SelfTest.Control<TextBox>(setup, "FolderBox").Text == normalized);
+        save = SelfTest.Control<Button>(setup, "SaveButton");
 
-        // Save through the setup form using the isolated fixture.
-        string? acceptedRoot = null;
-        using (var validSetup = new SetupForm(" " + normalized + " ",
-            "Select game folder.", selected =>
-            {
-                Configuration.Save(configPath, new(selected));
-                acceptedRoot = selected;
-            }))
+        // Hold the staging file open to exercise the actual save failure and retry.
+        using (File.Open(configPath + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            validSetup.Show();
-            Application.DoEvents();
-            var validPanel = (FlowLayoutPanel)validSetup.Controls[0];
-            validPanel.Controls.OfType<Button>().Last().PerformClick();
-            Check(acceptedRoot == normalized);
-            Check(Configuration.Load(configPath, out error).GameDirectory == normalized && error is null);
-            validSetup.Close();
-        }
-
-        // Preserve the setup error message when saving fails.
-        var saveAttempted = false;
-        using (var failedSetup = new SetupForm(normalized,
-            "Select game folder.", _ =>
-            {
-                saveAttempted = true;
-                throw new IOException("Simulated save failure");
-            }))
-        {
-            failedSetup.Show();
-            Application.DoEvents();
-            var failedPanel = (FlowLayoutPanel)failedSetup.Controls[0];
-            failedPanel.Controls.OfType<Button>().Last().PerformClick();
-            Check(saveAttempted);
-            Check(failedPanel.Controls.OfType<Label>().Any(label =>
-                label.Text == "Cannot save config.json. Place the monitor in a folder you can write to."));
-            failedSetup.Close();
+            await SelfTest.InvokeAsync(save);
+            Check(window.Content == setup && SelfTest.Control<TextBlock>(setup, "StatusText").Text ==
+                "Cannot save config.json. Place the monitor in a folder you can write to.");
         }
         Check(Configuration.Load(configPath, out error).GameDirectory == normalized && error is null);
+
+        var modDirectory = Path.Combine(win64, "Mods", "RS2ConsoleProbe", "scripts");
+        Directory.CreateDirectory(modDirectory);
+        var modEntry = Path.Combine(modDirectory, "main.lua");
+        File.WriteAllText(modEntry, "");
+        await SelfTest.InvokeAsync(save);
+        monitor = (MonitorView)window.Content;
+        var slider = SelfTest.Control<Slider>(monitor, "TransparencySlider");
+        Check(slider.Value == 0 && SelfTest.Control<TextBlock>(monitor, "TransparencyValue").Text == "0%");
+        Check(window.Transparency.ReadAlpha() == 255);
+        var auto = SelfTest.Control<ToggleSwitch>(monitor, "AutoCapture");
+        Check(auto.IsEnabled && monitor.IsMonitoring);
+        auto.IsOn = true;
+        var controlFile = Path.Combine(win64, "RS2-auto-capture.txt");
+        Check(File.ReadAllText(controlFile).StartsWith("v1 500 "));
+        var onTop = SelfTest.Control<ToggleSwitch>(monitor, "OnTop");
+        await SelfTest.WaitForLoadedAsync(onTop);
+        Check(onTop.Focus(FocusState.Programmatic));
+        var focused = FocusManager.GetFocusedElement(onTop.XamlRoot);
+        var presenter = (OverlappedPresenter)window.AppWindow.Presenter;
+        onTop.IsOn = true;
+        Check(presenter.IsAlwaysOnTop && focused is not null && FocusManager.GetFocusedElement(onTop.XamlRoot) == focused);
+        slider.Value = 35;
+        Check(window.Transparency.ReadAlpha() == 166 && auto.IsOn && presenter.IsAlwaysOnTop);
+        Check(FocusManager.GetFocusedElement(onTop.XamlRoot) == focused);
+        onTop.IsOn = false;
+        Check(!presenter.IsAlwaysOnTop && FocusManager.GetFocusedElement(onTop.XamlRoot) == focused);
+        onTop.IsOn = true;
+        await SelfTest.InvokeAsync(SelfTest.Control<Button>(monitor, "ChangeButton"));
+        Check(window.Content is SetupView && !monitor.IsMonitoring && !presenter.IsAlwaysOnTop);
+        Check(window.Transparency.ReadAlpha() == 255);
+        Check(File.ReadAllText(controlFile) == "off\n");
+        File.Delete(controlFile);
+        File.Delete(modEntry);
+        Directory.Delete(modDirectory);
+        Directory.Delete(Path.Combine(win64, "Mods", "RS2ConsoleProbe"));
+        Directory.Delete(Path.Combine(win64, "Mods"));
 
         // Startup argument behavior.
         Check(StartupOptions.Parse([]).Mode == StartupMode.Setup);

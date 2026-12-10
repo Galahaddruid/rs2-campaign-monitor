@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using static RS2Monitor.TestAssert;
@@ -17,7 +18,7 @@ internal static class BuildIdentityTests
             ?.InformationalVersion
             ?? throw new Exception("Missing informational version");
         Check(!string.IsNullOrEmpty(informationalVersion));
-        Check(informationalVersion == Application.ProductVersion);
+        Check(informationalVersion == FileVersionInfo.GetVersionInfo(identityAssembly.Location).ProductVersion);
 
         var identityParts = informationalVersion.Split('+', 2);
         Check(BuildIdentity.Version == identityParts[0]);

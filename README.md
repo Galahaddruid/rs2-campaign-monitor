@@ -122,6 +122,7 @@ Source and mod code use the included MIT license. The package contains only the 
 src/RS2Monitor/       C# application, tests and reduced quest metadata
 mod/RS2ConsoleProbe/  UE4SS Lua reader and optional diagnostic exporters
 scripts/             Build and launch helpers
+tools/               Optional quest generator and Lua capture tests
 docs/ROADMAP.md       Planned features and generation-counter research
 Start Monitor.cmd    Source/release launcher
 ```

@@ -1,0 +1,30 @@
+{
+  "quests": {
+    "Mq0431": {
+      "events": [
+        {
+          "eventId": "EVT_DefeatDantargByLocation",
+          "enteringSection": "QuestClear",
+          "triggerFromSections": [
+            "TargetDantarg"
+          ],
+          "jumpPoints": 8,
+          "jumpType": "NotPeriodJump",
+          "comment": "The quest closes on the Dantarg defeat flag. Every non-final-dungeon Dantarg event variant awards 8 JP."
+        }
+      ],
+      "uniqueEventIds": [
+        "EVT_DefeatDantargByLocation"
+      ],
+      "totalUniqueJumpPoints": 8,
+      "totalNote": "on defeating Dantarg"
+    },
+    "Mq0700": {
+      "events": [],
+      "uniqueEventIds": [],
+      "totalUniqueJumpPoints": 8,
+      "totalNote": "in the Mq0710/Mq0720 continuation",
+      "generationFailureNote": "possible, depending on step → Mq0720 route"
+    }
+  }
+}

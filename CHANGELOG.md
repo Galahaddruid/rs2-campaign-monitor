@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Phase 2 · Extended campaign telemetry
+## 1.1.0 — Phase 2 · Extended campaign telemetry
 
 - Display the imperial calendar and estimated NPC timeline separately from the internal generation count.
 - Show battle outcomes, difficulty-adjusted Enemy Strength, progress and equivalent victories to the next level.

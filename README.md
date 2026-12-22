@@ -37,12 +37,14 @@ Only the UE4SS 3.0.1 layout described below has been tested. Other loader versio
 
 ## Installation
 
-**For Phase 2, use the monitor and v13 reader from the same revision.** If the latest Windows package predates Phase 2, follow the [source instructions](#clone-or-download-the-source). Close the game and monitor before replacing files.
+Download [RS2 Campaign Monitor v1.1.0 for Windows x64](https://github.com/Galahaddruid/rs2-campaign-monitor/releases/download/v1.1.0/RS2CampaignMonitor-win-x64.zip) and extract the entire archive into a writable folder, or follow the [source instructions](#clone-or-download-the-source). The ZIP includes the self-contained monitor and its matching v13 Lua reader.
+
+**Upgrading from 1.0.0?** Close the game and monitor. Extract the new version into a fresh folder, copy over your old `app/config.json` if desired, and update the installed reader in step 2. Keep your existing UE4SS installation and avoid duplicate entries in `mods.txt`.
 
 1. Install [UE4SS 3.0.1 from its official release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1), following its instructions. Its files and `Mods` directory should be in `Game/Binaries/Win64`. Unreal Editor and Blueprint UI tools are not required.
 2. Copy the supplied `mod/RS2ConsoleProbe` folder into `Game/Binaries/Win64/Mods`.
 3. Add `RS2ConsoleProbe : 1` to UE4SS's `Mods/mods.txt`, preserving its existing entries and other mods. Enable logging to `UE4SS.log`. If upgrading from the prototype, keep `RS2GenerationDebug : 0`; do not enable both readers.
-4. Download `RS2CampaignMonitor-win-x64.zip` from [Releases](https://github.com/Galahaddruid/rs2-campaign-monitor/releases) and extract the entire archive into any writable folder. Keep the accompanying files together. No .NET installation is needed for this package. **Start the game and load a save first**, then run **Start Monitor.cmd** or **app/RS2Monitor.exe**. A startup crash has been reported when the monitor is already open. The cause is under investigation.
+4. **Start the game and load a save first**, then run **Start Monitor.cmd** or **app/RS2Monitor.exe**. A startup crash has been reported when the monitor is already open. The cause is under investigation.
 5. Select the installation root containing `Game`, such as the `Romancing SaGa 2 RotS` folder. Do not select `Win64` or the executable itself.
 6. Press **F6** in the game. The monitor will show the captured values.
 

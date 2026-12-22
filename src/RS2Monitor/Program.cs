@@ -45,6 +45,24 @@ public sealed record Snapshot(
     [property: JsonRequired] long? TotalJumpPoint)
 {
     public string Mode { get; init; } = "automatic";
+    public int? YearsCount { get; init; }
+    public int? CurrentYear => YearsCount is >= 1000 ? YearsCount : null;
+    public int? NPCGeneration => (CurrentYear - 1000) / 32;
+    public long? NextGenerationYear => 1000L + (NPCGeneration + 1) * 32L;
+    public long? YearsRemaining => NextGenerationYear - CurrentYear;
+    public int? GenerationCount { get; init; }
+    public int? TotalVictories { get; init; }
+    public int? TotalEscapes { get; init; }
+    public int? TotalDefeats { get; init; }
+    public int? EnemyStrengthPoints { get; init; }
+    public int? EnemyLevel { get; init; }
+    public int? CurrentLevelEnemyForcePoint { get; init; }
+    public int? NextLevelEnemyForcePoint { get; init; }
+    public int? MaxEnemyForcePoint { get; init; }
+    public int? GameDifficultyType { get; init; }
+    public int? MinEnemyForceLevel { get; init; }
+    public int? MaxEnemyForceLevel { get; init; }
+    public string? LastTargetId { get; init; }
     public QuestSnapshot? Quest { get; init; }
     public long? BattleMod16 => PeriodBattles % 16;
     public bool HighlightBattleCounter => CurrentJumpPoint is >= 8 and <= 14 &&
@@ -67,7 +85,13 @@ public sealed record Snapshot(
 
 public sealed record QuestSnapshot(string? Status, string? Id, string? TitleId, string? StepId, int? StepIndex)
 {
-    public string? LocalizedTitle { get; init; }
+    readonly string? localizedTitle;
+    public string? LocalizedTitle
+    {
+        get => localizedTitle;
+        init => localizedTitle = string.IsNullOrWhiteSpace(value) ||
+            value.Contains("<MISSING STRING TABLE ENTRY>", StringComparison.OrdinalIgnoreCase) ? null : value;
+    }
     public string? TakeoverPolicy { get; init; }
     public string DisplayTitle => !string.IsNullOrWhiteSpace(LocalizedTitle) ? LocalizedTitle :
         !string.IsNullOrWhiteSpace(TitleId) ? TitleId + " (internal name; translation unavailable)" : "unavailable";
@@ -132,16 +156,27 @@ internal sealed class QuestEventCatalog
 
 internal static class ProbeLog
 {
-    public static Snapshot? Parse(string contents)
+    public static Snapshot? Parse(string contents) => Captures(contents).LastOrDefault();
+
+    public static IEnumerable<Snapshot?> Captures(string contents, long offset = 0)
     {
         // Only complete F6 captures. Ignore partial trailing writes and old runs.
         var ready = contents.LastIndexOf("[RS2Probe] READY", StringComparison.Ordinal);
-        if (ready >= 0) contents = contents[ready..];
+        if (ready >= 0) { contents = contents[ready..]; offset += ready; }
         var blocks = Regex.Matches(contents,
-            @"\[(?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] \[Lua\] \[RS2Probe\] --- capture[^\r\n]*\r?\n(?<body>.*?)\[RS2Probe\] --- end capture ---",
+            @"\[(?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] \[Lua\] \[RS2Probe\] --- capture[^\r\n]*\r?\n(?<body>(?:(?!\[RS2Probe\] --- capture ).)*?)\[RS2Probe\] --- end capture ---",
             RegexOptions.Singleline);
-        if (blocks.Count == 0) return null;
-        var block = blocks[^1];
+        foreach (Match block in blocks)
+        {
+            Snapshot? sample;
+            try { sample = ParseBlock(block, offset); }
+            catch (JsonException) { sample = null; }
+            yield return sample;
+        }
+    }
+
+    static Snapshot? ParseBlock(Match block, long offset)
+    {
         var numbers = new Dictionary<string, long>();
         foreach (Match field in Regex.Matches(block.Groups["body"].Value,
             @"\[RS2Probe\] (?<key>PeriodBattleCount|TotalBattleCount|CurrentJumpPoint|PreJumpPoint|TotalJumpPoint) = (?<value>\d+)\r?\n"))
@@ -162,9 +197,21 @@ internal static class ProbeLog
             QuestField("QuestId"), QuestField("QuestTitleId"), QuestField("QuestStepId"),
             int.TryParse(QuestField("QuestStepIndex"), out var step) ? step : null)
             { LocalizedTitle = QuestField("QuestTitleLocalized"), TakeoverPolicy = QuestField("QuestTakeoverName") };
-        var snapshot = new Snapshot(2, block.Index, time.ToUnixTimeSeconds(), "ok",
+        int? Optional(string key) => int.TryParse(QuestField(key), NumberStyles.None,
+            CultureInfo.InvariantCulture, out var n) ? n : null;
+        var snapshot = new Snapshot(2, offset + block.Index, time.ToUnixTimeSeconds(), "ok",
             numbers["PeriodBattleCount"], numbers["TotalBattleCount"], numbers["CurrentJumpPoint"],
-            numbers["PreJumpPoint"], numbers["TotalJumpPoint"]) { Mode = QuestField("CaptureMode") == "automatic" ? "automatic" : "manual", Quest = quest };
+            numbers["PreJumpPoint"], numbers["TotalJumpPoint"]) { Mode = QuestField("CaptureMode") == "automatic" ? "automatic" : "manual", Quest = quest,
+            YearsCount = Optional("YearsCount"), GenerationCount = Optional("GenerationCount"),
+            TotalVictories = Optional("TotalBattleWinCount"), TotalEscapes = Optional("TotalBattleEscapeCount"),
+            TotalDefeats = Optional("TotalBattleLoseCount"), EnemyStrengthPoints = Optional("EnemyForcePoint"),
+            EnemyLevel = Optional("EnemyForceLevel"), LastTargetId = QuestField("QuestLastTargetId"),
+            CurrentLevelEnemyForcePoint = Optional("CurrentLevelEnemyForcePoint"),
+            NextLevelEnemyForcePoint = Optional("NextLevelEnemyForcePoint"),
+            MaxEnemyForcePoint = Optional("MaxEnemyForcePoint"),
+            GameDifficultyType = Optional("GameDifficultyType"),
+            MinEnemyForceLevel = Optional("MinEnemyForceLevel"),
+            MaxEnemyForceLevel = Optional("MaxEnemyForceLevel") };
         return Snapshot.Parse(JsonSerializer.Serialize(snapshot));
     }
 }
@@ -174,25 +221,89 @@ internal sealed class Reader(string path, bool logSource = false)
     public Snapshot? Last { get; private set; }
     readonly Stopwatch changed = Stopwatch.StartNew();
     public string? Error { get; private set; }
+    long position;
+    DateTime created;
+    bool initialized;
+    string partial = "";
+    readonly System.Text.Decoder decoder = System.Text.Encoding.UTF8.GetDecoder();
+    public event Action<Snapshot>? Captured;
+    readonly Dictionary<string, string> titles = new();
+
+    void Accept(Snapshot? sample, bool notify)
+    {
+        if (sample?.Quest is { Id: { Length: > 0 } id } quest)
+        {
+            if (quest.LocalizedTitle is string title) titles[id] = title;
+            else if (titles.TryGetValue(id, out var cached))
+                sample = sample with { Quest = quest with { LocalizedTitle = cached } };
+        }
+        Last = sample;
+        Error = sample is null ? "Waiting for a complete capture" : null;
+        changed.Restart();
+        if (notify && sample?.Status == "ok") Captured?.Invoke(sample);
+    }
+
     public void Poll()
     {
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (!logSource && stream.Length > 16384) throw new IOException("File exceeds 16 KB.");
-            // Read only a bounded tail even if UE4SS logs grow large.
-            if (logSource && stream.Length > 131072) stream.Seek(-131072, SeekOrigin.End);
-            using var reader = new StreamReader(stream);
-            var contents = reader.ReadToEnd();
-            var next = logSource ? ProbeLog.Parse(contents) : Snapshot.Parse(contents);
-            if (next is null) { Last = null; Error = "Waiting for a complete capture"; return; }
-            if (Last is null || next.Sequence != Last.Sequence || next.TimestampUtc != Last.TimestampUtc)
-                changed.Restart();
-            Last = next;
-            Error = null;
+            if (!logSource)
+            {
+                if (stream.Length > 16384) throw new IOException("File exceeds 16 KB.");
+                using var reader = new StreamReader(stream);
+                var sample = Snapshot.Parse(reader.ReadToEnd());
+                if (sample != Last) Accept(sample, initialized);
+                initialized = true;
+                Error = null;
+                return;
+            }
+            // Consume every new block once, including multiple F6 presses in one poll.
+            var creation = File.GetCreationTimeUtc(path);
+            bool reset = !initialized || creation != created || stream.Length < position;
+            if (reset)
+            {
+                position = !initialized ? Math.Max(0, stream.Length - 131072) : 0;
+                created = creation;
+                titles.Clear();
+                decoder.Reset();
+                partial = "";
+                Last = null;
+            }
+            stream.Position = position;
+            if (stream.Length == position) { initialized = true; return; }
+            var buffer = new byte[16384];
+            var chars = new char[buffer.Length + 2];
+            const string end = "[RS2Probe] --- end capture ---";
+            long limit = stream.Length;
+            while (position < limit)
+            {
+                int count = stream.Read(buffer, 0, (int)Math.Min(limit - position, buffer.Length));
+                if (count == 0) break;
+                position += count;
+                partial += new string(chars, 0, decoder.GetChars(buffer, 0, count, chars, 0));
+                var ready = partial.LastIndexOf("[RS2Probe] READY", StringComparison.Ordinal);
+                if (ready >= 0)
+                {
+                    titles.Clear();
+                    Last = null;
+                    partial = partial[(ready + "[RS2Probe] READY".Length)..];
+                }
+                var last = partial.LastIndexOf(end, StringComparison.Ordinal);
+                if (last >= 0)
+                {
+                    var complete = partial[..(last + end.Length)];
+                    foreach (var sample in ProbeLog.Captures(complete, position - partial.Length))
+                        Accept(sample, initialized);
+                    partial = partial[complete.Length..];
+                }
+                if (partial.Length > 262144) partial = partial[^131072..];
+            }
+            initialized = true;
+            Error = Last is null ? "Waiting for a complete capture" : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        { Error = e is FileNotFoundException or DirectoryNotFoundException ? "Waiting for the game log" : "Incomplete or unavailable data"; }
+        { if (logSource) { Last = null; created = default; initialized = true; } Error = e is FileNotFoundException or DirectoryNotFoundException ? "Waiting for the game log" : "Incomplete or unavailable data"; }
     }
     public bool IsFresh(long now, double maxAge = 3) => Last is not null && changed.Elapsed.TotalSeconds <= maxAge &&
         now - Last.TimestampUtc <= maxAge && now - Last.TimestampUtc >= -2;
@@ -200,12 +311,21 @@ internal sealed class Reader(string path, bool logSource = false)
 
 internal sealed class MonitorForm : Form
 {
+    readonly Label timeline = new() { AutoSize = true };
+    readonly Label totals = new() { AutoSize = true };
+    readonly Label csvStatus = new() { AutoSize = true, ForeColor = Color.Firebrick };
+    readonly CaptureHistory history = new(CaptureHistory.DefaultFolder);
     readonly Label state = new() { AutoSize = true };
-    readonly Label values = new() { AutoSize = true, Font = new Font("Segoe UI", 18), Margin = new Padding(0, 16, 0, 0) };
-    readonly Label battleCounter = new() { AutoSize = true, Font = new Font("Segoe UI", 18), Margin = new Padding(0, 16, 0, 0) };
-    readonly Label battleModulo = new() { AutoSize = true, Font = new Font("Segoe UI", 18), Margin = new Padding(0, 12, 0, 0) };
+    readonly Label values = new() { AutoSize = true, Font = new Font("Segoe UI", 18), Margin = new Padding(0, 3, 0, 0) };
+    readonly Label battleCounter = new() { AutoSize = true, Font = new Font("Segoe UI", 18), Margin = new Padding(0, 3, 0, 0) };
+    readonly Label battleModulo = new() { AutoSize = true, Font = new Font("Segoe UI", 18), Margin = new Padding(0, 5, 0, 0) };
     readonly Label nextMultiple = new() { AutoSize = true };
-    readonly Label questHeading = new() { AutoSize = true, Margin = new Padding(0, 20, 0, 4) };
+    readonly Label enemySummary = new() { AutoSize = true };
+    readonly ProgressBar enemyBar = new() { Width = 400, Height = 16, Margin = new Padding(3, 5, 6, 3),
+        AccessibleName = "Enemy level progress" };
+    readonly Label enemyPercent = new() { AutoSize = true };
+    readonly Label enemyStats = new() { AutoSize = true };
+    readonly Label questHeading = new() { AutoSize = true, Margin = new Padding(0, 10, 0, 4) };
     readonly Label questTitle = new() { AutoSize = true, Font = new Font("Segoe UI", 13, FontStyle.Bold), MaximumSize = new Size(620, 0) };
     readonly Label sampleTime = new() { AutoSize = true };
     readonly Label technicalValues = new() { AutoSize = true, MaximumSize = new Size(610, 0) };
@@ -227,12 +347,14 @@ internal sealed class MonitorForm : Form
         controlPath = !demo && logSource ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "RS2-auto-capture.txt") : null;
         reader = new Reader(path, logSource);
         Text = "RS2 · Campaign Monitor";
-        ClientSize = new Size(700, 680);
-        MinimumSize = new Size(660, 620);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96, 96);
+        ClientSize = new Size(700, 960);
+        MinimumSize = new Size(470, 420);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 11);
         var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, Padding = new Padding(24), AutoScroll = true };
+            WrapContents = false, Padding = new Padding(16, 10, 16, 10), AutoScroll = true };
         layout.Controls.Add(new Label { Text = "REVENGE OF THE SEVEN", AutoSize = true, Font = new Font("Segoe UI", 15, FontStyle.Bold) });
         layout.Controls.Add(state);
         var captureControls = new FlowLayoutPanel { AutoSize = true, WrapContents = false,
@@ -250,22 +372,47 @@ internal sealed class MonitorForm : Form
         autoCapture.CheckedChanged += (_, _) => { UpdateCaptureControl(true); RefreshData(); };
         captureInterval.ValueChanged += (_, _) => { UpdateCaptureControl(true); RefreshData(); };
         layout.Controls.Add(captureControls);
+        var csv = new CheckBox { Text = "CSV history", AutoSize = true, Enabled = !demo };
+        var open = new Button { Text = "Open logs folder", AutoSize = true };
+        var logging = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
+        logging.Controls.AddRange([csv, open, csvStatus]);
+        layout.Controls.Add(logging);
+        reader.Captured += history.Record;
+        csv.CheckedChanged += (_, _) =>
+        {
+            reader.Poll();
+            history.Enabled = csv.Checked;
+        };
+        open.Click += (_, _) => { history.OpenFolder(); csvStatus.Text = history.Error ?? ""; };
+        void Heading(string title) => layout.Controls.Add(new Label { Text = title, AutoSize = true,
+            Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 9, 0, 2) });
+        Heading("IMPERIAL TIMELINE");
+        layout.Controls.Add(timeline);
+        Heading("BATTLE STATISTICS");
+        layout.Controls.Add(totals);
         layout.Controls.Add(battleCounter);
-        layout.Controls.Add(values);
         layout.Controls.Add(battleModulo);
         layout.Controls.Add(nextMultiple);
+        Heading("ENEMY STRENGTH");
+        layout.Controls.Add(enemySummary);
+        var strengthRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        strengthRow.Controls.AddRange([enemyBar, enemyPercent]);
+        layout.Controls.Add(strengthRow);
+        layout.Controls.Add(enemyStats);
+        Heading("GENERATION");
+        layout.Controls.Add(values);
         layout.Controls.Add(questHeading);
         layout.Controls.Add(questTitle);
         layout.Controls.Add(questValues);
         var onTop = new CheckBox { Text = "Keep window on top", AutoSize = true };
         onTop.CheckedChanged += (_, _) => TopMost = onTop.Checked;
-        layout.Controls.Add(onTop);
+        logging.Controls.Add(onTop);
         captureHelp.Text = logSource ? "Press F6 in-game to capture manually" : "Reading file";
         layout.Controls.Add(captureHelp);
         layout.Controls.Add(sampleTime);
         if (gameDirectory is not null)
         {
-            layout.Controls.Add(new Label { Text = "Game directory", AutoSize = true, Margin = new Padding(0, 12, 0, 0) });
+            layout.Controls.Add(new Label { Text = "Game directory", AutoSize = true, Margin = new Padding(0, 5, 0, 0) });
             var directoryRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
             directoryRow.Controls.Add(new TextBox { Text = gameDirectory, ReadOnly = true, Width = 490 });
             var change = new Button { Text = "Change…", AutoSize = true };
@@ -290,6 +437,12 @@ internal sealed class MonitorForm : Form
         layout.Controls.Add(detailsToggle);
         layout.Controls.Add(details);
         Controls.Add(layout);
+        Load += (_, _) =>
+        {
+            var area = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            CenterToScreen();
+        };
         if (!demo && !logSource)
         {
             try { Directory.CreateDirectory(Path.GetDirectoryName(path)!); }
@@ -349,25 +502,47 @@ internal sealed class MonitorForm : Form
             captureHelp.Text = autoCapture.Checked ? $"Requested interval: {captureInterval.Value} ms · F6 remains available" :
                 "Press F6 in-game to capture manually";
         }
-        static string N(long? n) => n?.ToString() ?? "—";
+        static string N(long? n) => n?.ToString() ?? "Unknown";
+        timeline.Text = $"Imperial year: {N(s?.CurrentYear)}    ·    NPC generation (estimated): {N(s?.NPCGeneration)}" +
+            $"\nNext NPC generation year: {N(s?.NextGenerationYear)}    ·    Years remaining: {N(s?.YearsRemaining)}";
+        totals.Text = $"Total battles: {N(s?.TotalBattles)}    ·    Total victories: {N(s?.TotalVictories)}";
+        csvStatus.Text = history.Error ?? "";
         battleCounter.Text = $"Period battles:  {N(s?.PeriodBattles)}";
         values.Text = $"Jump Points:  {N(s?.CurrentJumpPoint)}";
         battleModulo.Text = $"Battles % 16:  {N(s?.BattleMod16)}";
         battleCounter.ForeColor = battleModulo.ForeColor = s?.HighlightBattleCounter == true ? Color.Red : Color.Black;
         nextMultiple.Text = $"Until next multiple of 16:  {N(s?.BattlesToNextMultiple16)}";
+        var enemy = EnemyStrength.From(s);
+        enemySummary.Text = $"Difficulty: {enemy.Difficulty}    ·    Enemy level: {N(enemy.Level)} / {N(enemy.Maximum)}";
+        enemyBar.Value = enemy.Percent ?? 0;
+        enemyBar.Enabled = enemy.Percent.HasValue;
+        enemyPercent.Text = enemy.Percent is int pct ? $"{pct}%" : "Unknown";
+        enemyStats.Text = enemy.AtCap
+            ? $"Enemy force points: {N(s?.EnemyStrengthPoints)}    ·    Maximum level reached"
+            : $"Enemy force points: {N(s?.EnemyStrengthPoints)} / {N(s?.NextLevelEnemyForcePoint)}" +
+              $"\nPoints to next level: {N(enemy.Remaining)}    ·    Equivalent victories: {N(enemy.EquivalentVictories)}";
         sampleTime.Text = s is null ? "Waiting for valid data" : $"Captured at: {DateTimeOffset.FromUnixTimeSeconds(s.TimestampUtc).ToLocalTime():dd/MM HH:mm:ss}";
         var q = s?.Quest;
         var questEvent = questEvents.Lookup(q);
         var heading = q?.Status switch
         {
             "captured" => "TRACKED QUEST",
-            "no-tracked-quest" or "target-unresolved" => "TRACKED QUEST · target not identified",
+            "no-tracked-quest" => "TRACKED QUEST",
+            "target-unresolved" => "TRACKED QUEST · target not identified",
             "subsystem-unavailable" => "TRACKED QUEST · quest system unavailable",
             _ => "TRACKED QUEST · waiting for capture"
         };
         questHeading.Text = heading;
-        questTitle.Text = q?.DisplayTitle ?? "unavailable";
-        technicalValues.Text = $"Quest ID: {q?.Id ?? "—"}" +
+        bool untracked = q?.Status == "no-tracked-quest";
+        questTitle.Text = untracked ? "No tracked quest" : q?.DisplayTitle ?? "unavailable";
+        questValues.Visible = !untracked;
+        technicalValues.Text = $"Raw years: {N(s?.YearsCount)} · Internal generation count: {N(s?.GenerationCount)}" +
+            $"\nTotal escapes: {N(s?.TotalEscapes)} · Total defeats: {N(s?.TotalDefeats)}" +
+            $"\nDifficulty ID: {N(s?.GameDifficultyType)} · Internal enemy level: {N(s?.EnemyLevel)}" +
+            $"\nInternal level range: {N(s?.MinEnemyForceLevel)} – {N(s?.MaxEnemyForceLevel)}" +
+            $"\nCurrent: {N(s?.CurrentLevelEnemyForcePoint)} · Next: {N(s?.NextLevelEnemyForcePoint)} · Max: {N(s?.MaxEnemyForcePoint)}" +
+            (untracked ? $"\nLast tracked ID: {s?.LastTargetId ?? "—"}" : "") +
+            $"\nQuest ID: {q?.Id ?? "—"}" +
             $"\nCurrent step: {q?.StepId ?? "—"} · index: {q?.StepIndex?.ToString() ?? "—"}";
         questValues.Text = $"Quest JP total: {FormatQuestTotal(questEvent)}" +
             $"\nForces generation change: {questEvent?.GenerationEffect ?? "unknown"}" +
@@ -406,6 +581,7 @@ internal static class SelfTest
         {
             static void Check(bool condition) { if (!condition) throw new Exception("Assertion failed"); }
             ConfigurationTests.Run(testDirectory);
+            TelemetryTests.Run(testDirectory);
             var reader = new Reader(path);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             reader.Poll(); Check(reader.Last is null && !reader.IsFresh(now));
@@ -460,6 +636,8 @@ internal static class SelfTest
             form.Show();
             Application.DoEvents();
             var layout = (FlowLayoutPanel)form.Controls[0];
+            Check(layout.Controls.OfType<Label>().Any(l => l.Text.Contains("Imperial year: Unknown")));
+            Check(layout.Controls.OfType<Label>().Any(l => l.Text.Contains("Total battles: 50")));
             var captureControls = layout.Controls.OfType<FlowLayoutPanel>().First();
             var auto = captureControls.Controls.OfType<CheckBox>().Single();
             var interval = captureControls.Controls.OfType<NumericUpDown>().Single();
@@ -478,6 +656,22 @@ internal static class SelfTest
             toggle.PerformClick();
             Application.DoEvents();
             Check(details.Visible && details.Controls.OfType<Label>().Any(label => label.Text.Contains("TEST_QUEST")));
+            Check(details.Controls.OfType<Label>().Any(label => label.Text.Contains("Internal generation count: Unknown")));
+            File.AppendAllText(path, log.Replace("[RS2Probe] --- end capture ---",
+                "[RS2Probe] QuestLastTargetId = TEST_QUEST\n[RS2Probe] QuestStatus = no-tracked-quest\n[RS2Probe] --- end capture ---"));
+            auto.Checked = true;
+            Check(layout.Controls.OfType<Label>().Any(l => l.Text == "No tracked quest"));
+            Check(!layout.Controls.OfType<Label>().Any(l => l.Visible && l.Text.Contains("Quest JP total")));
+            Check(layout.Controls.OfType<Label>().Any(l => l.Text.StartsWith("Difficulty: Unknown")));
+            File.AppendAllText(path, questLog.Replace("[RS2Probe] --- end capture ---",
+                "[RS2Probe] GameDifficultyType = 3\n[RS2Probe] EnemyForceLevel = 5\n[RS2Probe] MaxEnemyForceLevel = 16\n" +
+                "[RS2Probe] EnemyForcePoint = 1755\n[RS2Probe] CurrentLevelEnemyForcePoint = 1600\n" +
+                "[RS2Probe] NextLevelEnemyForcePoint = 2100\n[RS2Probe] --- end capture ---"));
+            auto.Checked = false;
+            Check(layout.Controls.OfType<Label>().Any(l => l.Text.Contains("Enemy level: 21 / 32")));
+            Check(layout.Controls.OfType<Label>().Any(l => l.Text.Contains("Equivalent victories: 69")));
+            Check(layout.Controls.OfType<FlowLayoutPanel>().SelectMany(p => p.Controls.OfType<ProgressBar>()).Single().Value == 31);
+            Check(layout.Controls.OfType<Label>().Any(l => l.Visible && l.Text.Contains("Quest JP total")));
             toggle.PerformClick();
             Application.DoEvents();
             Check(!details.Visible);

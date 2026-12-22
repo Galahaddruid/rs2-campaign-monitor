@@ -2,7 +2,7 @@
 
 A local, read-only companion for **Romancing SaGa 2: Revenge of the Seven**, aimed at players planning generation jumps. A separate Windows window displays period battles, current Jump Points and the tracked quest. It does not modify the game's UI, save files or campaign values.
 
-![RS2 Campaign Monitor showing battle counts, Jump Points and tracked quest information](docs/images/RS2_Campaign_Monitor.png)
+![Campaign Monitor showing year 1086, Expert enemy level 21 of 32, 8 Jump Points and A Looming Threat](docs/images/RS2_Campaign_Monitor.png)
 
 ## Why this project exists
 
@@ -12,8 +12,11 @@ RS2 Campaign Monitor makes those hidden counters visible, bringing current Jump 
 
 ## What you can track
 
+- **Imperial timeline** shows the current year, estimated NPC generation and years to the next estimated boundary.
+- **Battle statistics** include total battles and victories. Expand **Technical details** for escapes, defeats and the internal generation count.
 - **Current period battles** and **current Jump Points** (event points).
-- **Battles modulo 16**, battles until the next multiple of 16, and a red highlight when the configured JP/battle condition is met.
+- **Enemy Strength** shows difficulty, adjusted level and progress between the current and next thresholds. Equivalent victories assume five points per win and no event bonuses. Technical details and CSV retain raw levels.
+- **Battles modulo 16**, battles until the next multiple of 16 and a red highlight when the remainder is at most the current JP within the 8–14 JP range.
 - **Tracked quest title** and **known total JP**, including route or continuation notes where available.
 - **Generation-change effects** and **known quest failure conditions**, with unverified information labeled as such.
 - **Quest and step IDs** in the expandable technical details.
@@ -34,12 +37,14 @@ Only the UE4SS 3.0.1 layout described below has been tested. Other loader versio
 
 ## Installation
 
+**For Phase 2, use the monitor and v13 reader from the same revision.** If the latest Windows package predates Phase 2, follow the [source instructions](#clone-or-download-the-source). Close the game and monitor before replacing files.
+
 1. Install [UE4SS 3.0.1 from its official release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1), following its instructions. Its files and `Mods` directory should be in `Game/Binaries/Win64`. Unreal Editor and Blueprint UI tools are not required.
 2. Copy the supplied `mod/RS2ConsoleProbe` folder into `Game/Binaries/Win64/Mods`.
 3. Add `RS2ConsoleProbe : 1` to UE4SS's `Mods/mods.txt`, preserving its existing entries and other mods. Enable logging to `UE4SS.log`. If upgrading from the prototype, keep `RS2GenerationDebug : 0`; do not enable both readers.
-4. Download `RS2CampaignMonitor-win-x64.zip` from [Releases](https://github.com/Galahaddruid/rs2-campaign-monitor/releases) and extract the entire archive into any writable folder. Run **Start Monitor.cmd**, or run **app/RS2Monitor.exe** directly. Keep the accompanying files together. No .NET installation is needed for this package.
+4. Download `RS2CampaignMonitor-win-x64.zip` from [Releases](https://github.com/Galahaddruid/rs2-campaign-monitor/releases) and extract the entire archive into any writable folder. Keep the accompanying files together. No .NET installation is needed for this package. **Start the game and load a save first**, then run **Start Monitor.cmd** or **app/RS2Monitor.exe**. A startup crash has been reported when the monitor is already open. The cause is under investigation.
 5. Select the installation root containing `Game`, such as the `Romancing SaGa 2 RotS` folder. Do not select `Win64` or the executable itself.
-6. Start or restart the game, load a save and press **F6**. The monitor will show the captured values.
+6. Press **F6** in the game. The monitor will show the captured values.
 
 The reader mod discovers its own location; no edits to Lua paths are required. Installation and configuration do not edit campaign values. Existing mods and game saves are not included in this package.
 
@@ -51,7 +56,7 @@ Clone the repository into any writable directory, or use GitHub's **Code → Dow
 git clone https://github.com/Galahaddruid/rs2-campaign-monitor.git
 ```
 
-Install the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0), then run **Start Monitor.cmd** at the repository root. It builds and tests the monitor on first launch and starts `dist/RS2Monitor.exe`. Install UE4SS and copy the `mod` folder's reader as described above. The source archive does not contain a precompiled executable; use the Windows release if you do not want to build.
+Install the [.NET 9 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) and follow installation steps 1–3. Start the game and load a save. Run **Start Monitor.cmd** at the repository root. It builds and tests the monitor on first launch and starts `dist/RS2Monitor.exe`. Continue with steps 5–6. When updating an existing build, [rebuild the monitor](#building-and-testing) and copy the updated reader before starting the game.
 
 ## Compatibility and crashes
 
@@ -79,6 +84,7 @@ If the reader script is missing, the monitor warns and disables auto-capture. In
 
 ## Controls
 
+- **CSV history** is off by default. Enable it before capturing. Each session keeps every valid F6 sample and only changed automatic samples. **Open logs folder** opens `%LOCALAPPDATA%\RS2CampaignMonitor\Logs`. Timestamps use UTC. Blank fields indicate unavailable data.
 - **F6 in the game:** manual capture.
 - **Auto-capture:** off by default, with a default interval of **500 ms**. Accepted range: 100–60000 ms. Scheduling uses 100 ms increments and rounds up; timing is approximate.
 - **Technical details:** expands quest/step IDs and the capture log path.
@@ -86,10 +92,12 @@ If the reader script is missing, the monitor warns and disables auto-capture. In
 
 Unchecking auto-capture or closing the monitor stops the cycle. If the monitor exits unexpectedly, its permission to capture expires within approximately five seconds. Run one monitor instance per game installation. F7 is an optional development diagnostic export; it is not required for normal use.
 
-The optimized reader caches object paths and translated titles, not Unreal object references. Repeated captures avoid global searches and full quest scans; log output is buffered outside the game thread. The optimized capture was tested in-game by the author and reported smooth. The first capture or a new quest can require additional lookup work.
+The v13 reader caches object paths and translated titles and buffers log output outside the game thread. The first F6 after starting the game can cause a brief pause. Repeated captures ran smoothly in testing.
 
 ## Interpretation and limitations
 
+- The NPC estimate counts 32-year intervals from year 1000. Its relationship to individual NPCs and imperial succession remains unverified.
+- Enemy level uses the internal level plus 16 on Expert or 32 on Romancing. Expert matched Imperial Standing in testing. Other difficulties still need in-game confirmation. Progress measures points earned within the current level. Events can shorten the estimated number of victories.
 - Red period-battle and modulo counters mean **8 ≤ current JP ≤ 14** and **period battles % 16 ≤ current JP**. Outside this range the counters stay black. This color rule alone is not a universal prediction of a generation jump.
 - Quest JP metadata currently covers 38 quest entries, not every quest. Some totals describe a continuation or alternate route. Totals are not necessarily the remaining JP in your current save.
 - The event index was reconstructed from quest logic. Step associations and sums of unique events can be incomplete for branching quests or events triggered elsewhere.
@@ -108,7 +116,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build.ps1
 
 Run this command again after updating the source; the launcher reuses an existing build. Your local `dist/config.json` is preserved. Changes to Lua files must also be copied to the installed reader with the game closed.
 
-Tests cover telemetry parsing, counter thresholds, capture control, foldout controls and configuration validation, including absent/malformed config, invalid paths and removed game files. Game performance and native lifecycle behavior require in-game testing.
+Self-tests cover telemetry parsing, enemy progression, CSV history, log rotation, capture controls, quest changes and configuration validation. For the simulated reader tests, install Python with `lupa` and run `python tools/tests/test-auto-probe.py`. See the [in-game checklist](docs/PHASE2-TESTS.md) and [telemetry observations](docs/TELEMETRY.md).
 
 Diagnostic launch options: `--demo`, `--log <path>` and `--file <path>`. Normal launch without arguments always uses the configuration workflow.
 
@@ -127,4 +135,4 @@ docs/ROADMAP.md       Planned features and generation-counter research
 Start Monitor.cmd    Source/release launcher
 ```
 
-See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md). Generation counters, Dantarg progression and Hiraga/Coppelia tracking are research targets, not features of this release. Campaign editing is not included.
+See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md). How generation counters affect Dantarg, Hiraga and Coppelia remains under investigation. Campaign editing is not included.

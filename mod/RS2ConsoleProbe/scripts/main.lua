@@ -1,5 +1,6 @@
 local paths = require("rs2_paths")
--- F6 diagnostics plus opt-in, reduced automatic captures. No game setters.
+-- Keep expensive quest table diagnostics out of normal F6 captures.
+local verboseManual = false
 local pending = false
 local automatic = false
 local captureLines, completedCapture = nil, nil
@@ -9,7 +10,7 @@ local function objectPath(object)
     return object:GetFullName():match("^[^ ]+ (.+)$")
 end
 local function resolveUnique(className)
-    if automatic and objectPaths[className] then
+    if objectPaths[className] then
         local object = StaticFindObject(objectPaths[className])
         if object and object:IsValid() then return object end
         objectPaths[className] = nil
@@ -23,7 +24,7 @@ local function resolveUnique(className)
         end
     end
     if count == 1 then
-        if automatic then objectPaths[className] = objectPath(found) end
+        objectPaths[className] = objectPath(found)
         return found
     end
     return nil
@@ -44,6 +45,8 @@ local function log(text)
     local line = "[RS2Probe] " .. tostring(text) .. "\n"
     if captureLines then captureLines[#captureLines + 1] = line else print(line) end
 end
+-- EG01GameDifficultyType from the game dump. Preserve the raw code, not a UI label.
+local difficultyCodes = { CASUAL=0, NORMAL=1, HARD=2, VERYHARD=3, ROMANCING=4 }
 local function read(label, callback)
     local ok, value = pcall(callback)
     if not ok then log(label .. " ERROR: " .. tostring(value)); return end
@@ -102,33 +105,27 @@ local function captureQuest()
     -- Resolve anew on each keypress: objects may change after loading a save.
     local subsystem = resolveUnique("G01QuestSubsystem")
     if not subsystem then log("QuestStatus = subsystem-unavailable"); return end
-    local core = subsystem.LastTargetQuestCore
-    if not core or not core:IsValid() then
-        log("QuestDiagnostic = LastTargetQuestCore empty; resolving saved target IDs")
-        local data = subsystem.Data
-        local lastId = data.LastTargetQuestID:ToString()
-        readText("QuestLastTargetId", function() return lastId end)
-        local targets = {}
-        local targetCount = 0
-        local targetId = nil
-        if data.TargetQuestIDs:GetArrayNum() <= 256 then
-            data.TargetQuestIDs:ForEach(function(_, entry)
-                local id = entry:get():ToString()
-                readText("QuestTrackedId", function() return id end)
-                if id ~= "None" and id ~= "" and not targets[id] then
-                    targets[id] = true
-                    targetCount = targetCount + 1
-                    targetId = id
-                end
-            end)
+    -- LastTargetQuestID can survive completion. Only resolve a currently tracked ID.
+    local data = subsystem.Data
+    local tracked = data.TargetQuestIDs
+    local lastId = data.LastTargetQuestID:ToString()
+    if lastId ~= "None" and lastId ~= "" then log("QuestLastTargetId = " .. lastId) end
+    if tracked:GetArrayNum() > 256 then log("QuestStatus = target-unresolved"); return end
+    local wanted
+    tracked:ForEach(function(_, entry)
+        local id = entry:get():ToString()
+        if id ~= "None" and id ~= "" then
+            log("QuestTrackedId = " .. id)
+            if not wanted or id == lastId then wanted = id end
         end
-        -- Prefer an explicit last target; otherwise require exactly one tracked ID.
-        local wanted = lastId ~= "None" and lastId ~= "" and lastId or
-            (targetCount == 1 and targetId or nil)
+    end)
+    if not wanted then log("QuestStatus = no-tracked-quest"); return end
+    local core = subsystem.LastTargetQuestCore
+    if not core or not core:IsValid() or core:GetQuestID():ToString() ~= wanted then
         local matched, matches = nil, 0
         local cores = subsystem.Cores
         read("QuestCoreCount", function() return cores:GetArrayNum() end)
-        if automatic and wanted and questPaths[wanted] then
+        if questPaths[wanted] then
             local cached = StaticFindObject(questPaths[wanted])
             if cached and cached:IsValid() and cached:GetQuestID():ToString() == wanted then
                 matched, matches = cached, 1
@@ -142,9 +139,8 @@ local function captureQuest()
                     local id = candidate:GetQuestID():ToString()
                     if id == wanted then
                         matched, matches = candidate, matches + 1
-                        if automatic then questPaths[wanted] = objectPath(candidate) end
                     end
-                    if not automatic and listed < 80 then
+                    if verboseManual and not automatic and listed < 80 then
                         listed = listed + 1
                         readText("QuestCandidate", function()
                             return id .. " | titleId=" .. candidate:GetQuestNameTextID():ToString() ..
@@ -156,6 +152,7 @@ local function captureQuest()
         end
         if matches == 1 then
             core = matched
+            questPaths[wanted] = objectPath(core)
             log("QuestSource = saved-target-id")
         else
             log("QuestStatus = target-unresolved")
@@ -167,7 +164,7 @@ local function captureQuest()
     readText("QuestTitleId", function() return core:GetQuestNameTextID():ToString() end)
     readText("QuestTitleLocalized", function()
         local questId = core:GetQuestID():ToString()
-        if automatic and titles[questId] then return titles[questId] end
+        if titles[questId] then return titles[questId] end
         local system = resolveUnique("G01TextSubsystem")
         local systems = system and {system} or {}
         for _, system in ipairs(systems) do
@@ -181,14 +178,18 @@ local function captureQuest()
                     error("Title key not registered in " .. path)
                 end
                 local title = texts:TextFromStringTable(FName(path), key):ToString()
-                if automatic then titles[questId] = title end
+                if title:match("^%s*$") or title:find("<MISSING STRING TABLE ENTRY>", 1, true) then
+                    titles[questId] = nil
+                    error("Title translation unavailable")
+                end
+                titles[questId] = title
                 return title
             end
         end
         error("Text subsystem unavailable")
     end)
     read("QuestStepIndex", function() return core:GetSectionIndex() end)
-    if automatic then
+    if automatic or not verboseManual then
         local asset = core:GetBasisParameter().MQuestAssets
         if asset and asset:IsValid() then
             readText("QuestStepId", function() return asset:GetSectionName(core:GetSectionIndex()):ToString() end)
@@ -266,23 +267,10 @@ end
 local function capture()
     log("--- capture " .. os.date("%H:%M:%S") .. " ---")
     log("CaptureMode = " .. (automatic and "automatic" or "manual"))
-    local resolved = automatic and resolveUnique("BP_GamePlayDataManager_C") or nil
-    local candidates = automatic and (resolved and {resolved} or {}) or (FindAllOf("BP_GamePlayDataManager_C") or {})
-    local manager = nil
-    local count = 0
-    for _, object in ipairs(candidates) do
-        if object:IsValid() then
-            local name = object:GetFullName()
-            if not name:find("Default__", 1, true) then
-                count = count + 1
-                manager = object
-                log("Candidate: " .. name)
-            end
-        end
-    end
-    if count ~= 1 then
-        if automatic then objectPaths, questPaths, titles = {}, {}, {} end
-        log("Expected one manager, found " .. count .. ". Load a save and wait for the map.")
+    local manager = resolveUnique("BP_GamePlayDataManager_C")
+    if not manager then
+        objectPaths, questPaths, titles = {}, {}, {}
+        log("Expected one valid manager. Load a save and wait for the map.")
         log("--- end capture ---")
         return
     end
@@ -291,6 +279,23 @@ local function capture()
         log("Accessor: " .. accessor:GetFullName())
         read("PeriodBattleCount", function() return accessor:GetPeriodBattleCount() end)
         read("TotalBattleCount", function() return accessor:GetTotalBattleCount() end)
+        read("TotalBattleWinCount", function() return accessor:GetTotalBattleWinCount() end)
+        read("TotalBattleEscapeCount", function() return accessor:GetTotalBattleEscapeCount() end)
+        read("TotalBattleLoseCount", function() return accessor:GetTotalBattleLoseCount() end)
+        read("EnemyForcePoint", function() return accessor:GetEnemyForcePoint() end)
+        read("EnemyForceLevel", function() return accessor:GetEnemyForceLevel() end)
+        read("GameDifficultyType", function()
+            local value = accessor:GetGameDifficultyType()
+            if type(value) == "string" then
+                return tonumber(value) or difficultyCodes[value:gsub("^EG01GameDifficultyType::", "")] or value
+            end
+            return value
+        end)
+        read("MinEnemyForceLevel", function() return accessor:GetMinEnemyForceLevel() end)
+        read("MaxEnemyForceLevel", function() return accessor:GetMaxEnemyForceLevel() end)
+        read("CurrentLevelEnemyForcePoint", function() return accessor:GetCurrentLevelEnemyForcePoint() end)
+        read("NextLevelEnemyForcePoint", function() return accessor:GetNextLevelEnemyForcePoint() end)
+        read("MaxEnemyForcePoint", function() return accessor:GetMaxEnemyForcePoint() end)
     else
         log("Accessor unavailable: " .. tostring(accessor))
     end
@@ -302,6 +307,18 @@ local function capture()
         read("CurrentJumpPoint", function() return period:GetCurrentJumpPoint() end)
         read("PreJumpPoint", function() return period:GetPreJumpPoint() end)
         read("TotalJumpPoint", function() return period:GetTotalJumpPoint() end)
+        read("YearsCount", function() return period:GetYearsCount() end)
+        read("GenerationCount", function()
+            local out = {}
+            local result = period:GetGenerationCount(out)
+            local value = out.OutGenerationCount or result
+            if type(value) ~= "number" and not automatic then
+                for key, field in pairs(out) do
+                    log("Generation output: " .. tostring(key) .. " (" .. type(field) .. ")")
+                end
+            end
+            return value
+        end)
     else
         log("Period accessor unavailable")
     end
@@ -310,22 +327,42 @@ local function capture()
     if not questOk then log("Quest ERROR: " .. tostring(questError)) end
     log("--- end capture ---")
 end
+local function bufferedCapture(isAutomatic)
+    automatic = isAutomatic
+    captureLines = {}
+    local ok, err = pcall(capture)
+    if not ok then
+        objectPaths, questPaths, titles = {}, {}, {}
+        log("Capture ERROR: " .. tostring(err))
+    end
+    completedCapture = table.concat(captureLines)
+    captureLines = nil
+    automatic = false
+end
+local manualRequests = 0
+local manualCapture
 if IsKeyBindRegistered(Key.F6) then
     log("F6 already registered. Probe not bound.")
 else
-    RegisterKeyBind(Key.F6, function()
-        if pending then log("Capture already pending."); return end
+    manualCapture = function()
+        if completedCapture then print(completedCapture); completedCapture = nil end
         pending = true
         local ok, err = pcall(function()
             ExecuteInGameThread(function()
-                local success, failure = pcall(capture)
+                bufferedCapture(false)
                 pending = false
-                if not success then log("Capture ERROR: " .. tostring(failure)) end
             end)
         end)
         if not ok then pending = false; log("Queue ERROR: " .. tostring(err)) end
+    end
+    RegisterKeyBind(Key.F6, function()
+        if pending then
+            manualRequests = manualRequests + 1
+        else
+            manualCapture()
+        end
     end)
-    log("READY v9 - reduced lookup cost and buffered automatic capture.")
+    log("READY v13 - lightweight manual and automatic captures.")
 end
 
 -- No UObject is retained between samples. The lease expires if the monitor exits.
@@ -337,10 +374,14 @@ LoopAsync(100, function()
         completedCapture = nil
         print(output)
     end
+    if manualRequests > 0 and not pending then
+        manualRequests = manualRequests - 1
+        manualCapture()
+        return false
+    end
     local interval = automaticSettings()
     if not interval then
         elapsed = 0
-        if not pending then objectPaths, questPaths, titles = {}, {}, {} end
         return false
     end
     elapsed = elapsed + 100
@@ -350,16 +391,7 @@ LoopAsync(100, function()
     local queued, failure = pcall(function()
         ExecuteInGameThread(function()
             if automaticSettings() then
-                automatic = true
-                captureLines = {}
-                local ok, err = pcall(capture)
-                if not ok then
-                    objectPaths, questPaths, titles = {}, {}, {}
-                    log("Automatic capture ERROR: " .. tostring(err))
-                end
-                completedCapture = table.concat(captureLines)
-                captureLines = nil
-                automatic = false
+                bufferedCapture(true)
             end
             pending = false
         end)

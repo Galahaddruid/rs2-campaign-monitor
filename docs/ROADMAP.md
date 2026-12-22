@@ -1,12 +1,20 @@
 # Roadmap and generation research
 
-The 1.0 release is a read-only monitor. The following items are planned investigations, not implemented features or promised release dates.
+Phase 2 adds read-only campaign telemetry. The following investigations remain open.
+
+## High priority · Game startup crash with the monitor already open
+
+The player reproduced the monitor-first startup crash again during v13 testing. The available log covers the successful game-first session. The cause and the role of auto-capture are unknown. Until investigated, start the game first and open the monitor after loading a save. Defer the restart test (R6) during normal play.
+
+One hypothesis is that a UE4SS read runs before the save has initialized the game managers. The desktop monitor reads the log. Lua requests game data on F6 or while an auto-capture lease is active. First establish whether either request occurs before the crash.
+
+In a separate troubleshooting session, preserve existing UE4SS logs and crash reports before relaunching. Compare game-first startup with monitor-first startup using the same mods and reader, initially with auto-capture off. Check log rotation, file sharing, capture lease timing and manager availability during loading. Only test automatic startup separately once manual startup is stable. Verify repeated clean starts and fresh captures without replaying old CSV entries.
 
 ## Next: generation and event-relative counters
 
 Static inspection found `G01PeriodManagerAccessor:GetGenerationCount` with an integer **out parameter** named `OutGenerationCount`. The manager exposes the same operation, plus `ConvertYearsToGeneration` and `ConvertGenerationToYears`. `G01PeriodSaveInfo` contains `YearsCount` and `PreYearsCount`; `G01PeriodManager` also has `PrevGenerationCount`.
 
-This is strong evidence that a generation value is accessible, but the Lua calling convention and meaning must be tested. Do not assume it is simply the number of emperors selected or the number of times a generation-jump screen appeared.
+The reader retrieved 3 in year 1086 while the calendar estimate was 2. The meaning of this counter remains open. Compare the [live observations](TELEMETRY.md) with future successions and time jumps.
 
 The quest condition system additionally exposes:
 
